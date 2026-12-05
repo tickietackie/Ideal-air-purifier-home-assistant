@@ -1,12 +1,14 @@
 {
   "domain": "idealpro",
   "name": "Ideal Pro",
-  "version": "1.2.0",
+  "codeowners": [
+    "@tickietackie"
+  ],
+  "config_flow": true,
   "documentation": "https://github.com/tickietackie/Ideal-air-purifier-home-assistant",
+  "integration_type": "device",
+  "iot_class": "local_polling",
   "issue_tracker": "https://github.com/tickietackie/Ideal-air-purifier-home-assistant/issues",
   "requirements": [],
-  "codeowners": ["@tickietackie"],
-  "config_flow": true,
-  "iot_class": "local_polling",
-  "integration_type": "device"
+  "version": "1.2.0"
 }
