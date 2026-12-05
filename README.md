@@ -1,5 +1,7 @@
 # Ideal Pro Home Assistant Integration
 
+**English** | [Deutsch](README.de.md)
+
 This repository contains a custom Home Assistant integration for Ideal Pro devices, such as air purifiers. It allows users to control and monitor their Ideal Pro devices directly from Home Assistant.
 
 ## Features
@@ -10,7 +12,7 @@ This repository contains a custom Home Assistant integration for Ideal Pro devic
     *   **Auto-Polling**: Automatically updates device state in Home Assistant every 30 seconds.
     *   **State Recovery**: If the device is unplugged or loses power, Home Assistant will correctly mark it as `Unavailable` and recover connection automatically when it returns.
     *   **Verification**: Commands (like changing speed) are verified by checking the device's response, ensuring the action actually happened.
-*   **LED Control**: Turn the LED off/on and set brightness (via automated scripts or potentially exposed entities).
+*   **LED Control**: Turn the LED off/on and set its brightness, either as a light or as exact levels (`off`, `1`-`9`).
 *   **Air Quality**: PM2.5 sensor based on the purifier's built-in particle sensor (device field `D`, reported as µg/m³ with two decimals).
 *   **Easy Setup**: Configurable via Home Assistant's UI.
 
@@ -56,6 +58,11 @@ Once configured, the following entities will appear in your Home Assistant insta
     *   In Auto mode, the speed slider follows the device's current Auto stage.
 *   **Switch Entity** (`switch.ideal_pro`):
     *   Main power toggle: on for any running mode (including Auto), off when the purifier is off.
+*   **LED Light** (`light.ideal_pro_led`):
+    *   Turn the LED on/off and dim it; HA brightness is mapped onto the device's levels 1-9.
+*   **LED Level Select** (`select.ideal_pro_led_level`, in the device's Configuration section):
+    *   Pick an exact LED level: `off` or `1`-`9`.
+    *   HomeKit Bridge skips it by default, so it adds no extra switches there.
 *   **PM2.5 Sensor** (`sensor.ideal_pro_pm2_5`):
     *   Current PM2.5 concentration in µg/m³ from the purifier's particle sensor.
     *   Extra attributes: raw gas sensor value and full raw status.
@@ -84,7 +91,7 @@ The `test/` directory contains useful scripts for testing device connectivity an
 
 3.  **Power Control Test** (`test/test_power.py`):
     *   Tests reliable power toggling with verification.
-    *   Run: `python3 test/test_power.py` for interactve menu.
+    *   Run: `python3 test/test_power.py` for an interactive menu.
 
 4.  **Parser Unit Tests** (`test/test_parse_status.py`):
     *   Validates `parse_status` against real status frames captured from a device (see `captures/`).
@@ -99,7 +106,7 @@ The `test/` directory contains useful scripts for testing device connectivity an
       verification/retry behavior for fan speeds and LED brightness.
 
 7.  **Entity Tests** (`test/test_entities.py`):
-    *   Offline tests for every exposed entity (switch, fan, light, sensors)
+    *   Offline tests for every exposed entity (switch, fan, light, select, sensors)
       using minimal Home Assistant stubs; covers state mapping, percentage
       conversion and HomeKit-relevant behavior.
 
@@ -191,3 +198,9 @@ Example: `{A1,FO,C00000,S1,KI,L9,D1417,V0249,R0249,N00000,O00000,Y0674,Z01771,P0
 2.  **LED Brightness**:
     *   Look for a token starting with `HD` followed by a digit.
     *   Example: `HD0...` -> Brightness 0 (Off), `HD9...` -> Brightness 9 (Max).
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+This is an independent community project. It is not affiliated with, endorsed by or supported by Ideal (Krug & Priester). "Ideal" is a trademark of its respective owner.

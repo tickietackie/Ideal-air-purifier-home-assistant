@@ -20,8 +20,9 @@ import sys
 import os
 
 # Add custom_components/idealpro to path to import the api module
-sys.path.insert(
-    0,
+# Appended, not prepended: the component's select.py would otherwise shadow
+# the stdlib select module that asyncio imports.
+sys.path.append(
     os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "custom_components",

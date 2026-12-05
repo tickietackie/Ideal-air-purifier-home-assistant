@@ -2,7 +2,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 DOMAIN = "idealpro"
 DEFAULT_PORT = 8899
-PLATFORMS = ["switch", "light", "fan", "sensor"]
+PLATFORMS = ["switch", "light", "fan", "sensor", "select"]
 
 
 def build_device_info(host: str) -> DeviceInfo:

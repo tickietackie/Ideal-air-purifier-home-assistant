@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ideal Pro",
+        "description": "Gib die IP-Adresse deines Ideal-Pro-Geräts ein. Standardmäßig wird Port 8899 verwendet.",
+        "data": {
+          "host": "Host"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zum Gerät fehlgeschlagen. Prüfe die IP-Adresse und ob das Gerät eingeschaltet ist.",
+      "no_response": "Das Gerät war erreichbar, hat aber keinen Status zurückgegeben."
+    },
+    "abort": {
+      "already_configured": "Dieses Gerät ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "select": {
+      "led_level": {
+        "name": "LED-Stufe",
+        "state": {
+          "off": "Aus",
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "6": "6",
+          "7": "7",
+          "8": "8",
+          "9": "9"
+        }
+      }
+    }
+  }
+}

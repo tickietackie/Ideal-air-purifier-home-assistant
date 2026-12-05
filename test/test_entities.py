@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline tests for all Home Assistant entities exposed by the integration.
 
-Covers the switch, fan, light and sensor platforms using the Home Assistant
+Covers the switch, fan, light, select and sensor platforms using the Home Assistant
 stubs in ha_test_utils (no HA installation or device required).
 """
 
@@ -16,6 +16,7 @@ switch_mod = load_component("switch")
 fan_mod = load_component("fan")
 light_mod = load_component("light")
 sensor_mod = load_component("sensor")
+select_mod = load_component("select")
 
 
 def make(factory, api=None, data=None):
@@ -325,6 +326,68 @@ def test_light_failure_does_not_update_state():
         await light.async_turn_on(brightness=255)
         assert coord.data["led_level"] == 5
         assert light.state_writes == 0
+
+    run(scenario())
+
+
+# --- select ---------------------------------------------------------------
+
+
+def test_led_select_options_and_category():
+    select = make(select_mod.IdealProLedSelect)
+    assert select._attr_options == ["off", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+    # Entity category keeps it out of HomeKit Bridge by default.
+    assert select._attr_entity_category == "config"
+    assert select._attr_translation_key == "led_level"
+
+
+def test_led_select_current_option():
+    assert make(select_mod.IdealProLedSelect, data={"led_level": 0}).current_option == "off"
+    assert make(select_mod.IdealProLedSelect, data={"led_level": 5}).current_option == "5"
+    assert make(select_mod.IdealProLedSelect, data={"led_level": 9}).current_option == "9"
+    assert make(select_mod.IdealProLedSelect, data={}).current_option is None
+    assert make(select_mod.IdealProLedSelect, data={"led_level": "x"}).current_option is None
+    assert make(select_mod.IdealProLedSelect, data={"led_level": 12}).current_option is None
+
+
+def test_led_select_sets_level():
+    for option, level in (("off", 0), ("1", 1), ("7", 7), ("9", 9)):
+        async def scenario(option=option, level=level):
+            api = FakeAPI()
+            coord = FakeCoordinator({"led_level": 3})
+            select = select_mod.IdealProLedSelect(api, coord, {})
+            await select.async_select_option(option)
+            assert api.calls == [("set_brightness", level)]
+            assert coord.data["led_level"] == level
+            assert select.state_writes == 1
+            assert coord.refreshes == 1
+
+        run(scenario())
+
+
+def test_led_select_invalid_option_sends_nothing():
+    async def scenario():
+        api = FakeAPI()
+        coord = FakeCoordinator({"led_level": 3})
+        select = select_mod.IdealProLedSelect(api, coord, {})
+        await select.async_select_option("Aus")
+        assert api.calls == []
+        assert coord.data["led_level"] == 3
+        assert coord.refreshes == 0
+
+    run(scenario())
+
+
+def test_led_select_failure_does_not_update_state():
+    async def scenario():
+        api = FakeAPI()
+        api.set_brightness_result = False
+        coord = FakeCoordinator({"led_level": 3})
+        select = select_mod.IdealProLedSelect(api, coord, {})
+        await select.async_select_option("8")
+        assert coord.data["led_level"] == 3
+        assert select.state_writes == 0
+        assert coord.refreshes == 1
 
     run(scenario())
 

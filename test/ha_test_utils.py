@@ -105,6 +105,17 @@ class _LightEntity(_ToggleEntity):
     pass
 
 
+class _SelectEntity(_Entity):
+    _attr_translation_key = None
+
+    @property
+    def current_option(self):
+        return None
+
+    async def async_select_option(self, option):
+        raise NotImplementedError
+
+
 class _SensorEntity(_Entity):
     @property
     def native_value(self):
@@ -224,6 +235,9 @@ def _install_ha_stubs():
     light = _stub_module("homeassistant.components.light")
     light.LightEntity = _LightEntity
     light.ColorMode = _ColorMode
+
+    select = _stub_module("homeassistant.components.select")
+    select.SelectEntity = _SelectEntity
 
     sensor = _stub_module("homeassistant.components.sensor")
     sensor.SensorEntity = _SensorEntity
