@@ -46,6 +46,8 @@ Die Integration ist für Ideal-Pro-Geräte gedacht (z. B. Luftreiniger AP30, AP4
 4.  Die **IP-Adresse** des Geräts eingeben (Port 8899 ist voreingestellt).
 5.  Absenden.
 
+Bekommt der Luftreiniger später eine neue IP-Adresse (z. B. nach einem Routerwechsel), im Menü der Integration **Neu konfigurieren** wählen und die neue Adresse eintragen. Entities, Verlauf und Automationen bleiben erhalten.
+
 ## Verwendung
 
 Nach der Einrichtung stehen in Home Assistant folgende Entities zur Verfügung (z. B. unter `ideal_pro`):
@@ -56,6 +58,9 @@ Nach der Einrichtung stehen in Home Assistant folgende Entities zur Verfügung (
     *   Lüfterstufe über einen fünfstufigen Schieberegler: `Quiet`, `Speed 1-3` und `Turbo`.
     *   HomeKit nutzt seine eigene Auto/Manuell-Steuerung, statt für jedes Preset einen eigenen Schalter anzulegen.
     *   Im Auto-Modus folgt der Schieberegler der aktuellen Auto-Stufe des Geräts.
+*   **Lüftermodus** (`select.ideal_pro_fan_mode`, im Bereich „Konfiguration“ des Geräts):
+    *   Modus per Namen wählen: `Aus`, `Auto`, `Leise`, `Stufe 1`-`3` oder `Turbo`. In Automationen lauten die Werte `off`, `auto`, `quiet`, `speed_1`-`speed_3` und `turbo`.
+    *   HomeKit Bridge übernimmt diese Entity standardmäßig nicht; in HomeKit bleiben Auto/Manuell-Schalter und Geschwindigkeitsregler.
 *   **Schalter** (`switch.ideal_pro`):
     *   Hauptschalter: an bei jedem laufenden Modus (auch Auto), aus wenn der Luftreiniger aus ist.
 *   **LED-Licht** (`light.ideal_pro_led`):

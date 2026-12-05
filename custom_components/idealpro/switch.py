@@ -3,7 +3,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.core import callback
 import asyncio
 import logging
-from .const import DOMAIN, build_device_info
+from .const import DOMAIN, KEY_SWITCH, build_device_info, entity_unique_id
 
 _LOGGER = logging.getLogger(__name__)   
 
@@ -11,15 +11,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
     data = hass.data[DOMAIN][entry.entry_id]
     api = data["api"]
     coordinator = data["coordinator"]
-    device_info = build_device_info(api.host)
-    async_add_entities([IdealProSwitch(api, coordinator, device_info)], True)
+    device_info = build_device_info(entry)
+    async_add_entities([IdealProSwitch(api, coordinator, device_info, entry.entry_id)], True)
 
 class IdealProSwitch(CoordinatorEntity, SwitchEntity):
-    def __init__(self, api, coordinator, device_info):
+    def __init__(self, api, coordinator, device_info, entry_id):
         super().__init__(coordinator)
         self._api = api
         self._attr_name = "Ideal Pro"
-        self._attr_unique_id = f"idealpro_{api.host}"
+        self._attr_unique_id = entity_unique_id(entry_id, KEY_SWITCH)
         self._attr_device_info = device_info
 
     @property

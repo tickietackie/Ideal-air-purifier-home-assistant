@@ -20,7 +20,7 @@ select_mod = load_component("select")
 
 
 def make(factory, api=None, data=None):
-    return factory(api or FakeAPI(), FakeCoordinator(data), {})
+    return factory(api or FakeAPI(), FakeCoordinator(data), {}, "entry")
 
 
 # --- switch ---------------------------------------------------------------
@@ -37,7 +37,7 @@ def test_switch_turn_on_success_updates_state():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"power": "off"})
-        entity = switch_mod.IdealProSwitch(api, coord, {})
+        entity = switch_mod.IdealProSwitch(api, coord, {}, "entry")
         await entity.async_turn_on()
         assert api.calls == ["turn_on"]
         assert coord.data["power"] == "on"
@@ -52,7 +52,7 @@ def test_switch_turn_on_failure_keeps_state():
         api = FakeAPI()
         api.turn_on_result = False
         coord = FakeCoordinator({"power": "off"})
-        entity = switch_mod.IdealProSwitch(api, coord, {})
+        entity = switch_mod.IdealProSwitch(api, coord, {}, "entry")
         await entity.async_turn_on()
         assert coord.data["power"] == "off"
         assert entity.state_writes == 0
@@ -65,7 +65,7 @@ def test_switch_turn_off_success_updates_state():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"power": "on"})
-        entity = switch_mod.IdealProSwitch(api, coord, {})
+        entity = switch_mod.IdealProSwitch(api, coord, {}, "entry")
         await entity.async_turn_off()
         assert api.calls == ["turn_off"]
         assert coord.data["power"] == "off"
@@ -145,7 +145,7 @@ def test_fan_set_percentage_maps_to_manual_modes():
         async def scenario(pct=pct, mode=mode):
             api = FakeAPI()
             coord = FakeCoordinator({"power": "off", "fan_speed": "off"})
-            fan = fan_mod.IdealProFan(api, coord, {})
+            fan = fan_mod.IdealProFan(api, coord, {}, "entry")
             await fan.async_set_percentage(pct)
             assert api.calls == [("set_speed", mode)], (pct, api.calls)
             assert coord.data["power"] == "on"
@@ -159,7 +159,7 @@ def test_fan_set_percentage_zero_turns_off():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"power": "on", "fan_speed": "speed_1"})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
         await fan.async_set_percentage(0)
         assert api.calls == ["turn_off"]
         assert coord.data["power"] == "off"
@@ -171,7 +171,7 @@ def test_fan_turn_on_plain_keeps_mode_via_power_toggle():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"power": "off", "fan_speed": "off"})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
         await fan.async_turn_on()
         assert api.calls == ["turn_on"]
         assert coord.data["power"] == "on"
@@ -183,7 +183,7 @@ def test_fan_turn_on_with_preset_mode():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"power": "off", "fan_speed": "off"})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
         await fan.async_turn_on(preset_mode="auto")
         assert api.calls == [("set_speed", "auto")]
         assert coord.data["power"] == "on"
@@ -196,7 +196,7 @@ def test_fan_turn_on_with_percentage():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"power": "off", "fan_speed": "off"})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
         await fan.async_turn_on(percentage=60)
         assert api.calls == [("set_speed", "speed_2")]
 
@@ -207,7 +207,7 @@ def test_fan_turn_off():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"power": "on", "fan_speed": "auto"})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
         await fan.async_turn_off()
         assert api.calls == ["turn_off"]
         assert coord.data["power"] == "off"
@@ -222,7 +222,7 @@ def test_fan_preset_mode_failure_does_not_update_state():
         api = FakeAPI()
         api.set_speed_result = False
         coord = FakeCoordinator({"power": "off", "fan_speed": "off"})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
         await fan.async_set_preset_mode("auto")
         assert coord.data["power"] == "off"
         assert coord.data["fan_speed"] == "off"
@@ -274,7 +274,7 @@ def test_light_turn_on_default_brightness():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"led_level": 0})
-        light = light_mod.IdealProLight(api, coord, {})
+        light = light_mod.IdealProLight(api, coord, {}, "entry")
         await light.async_turn_on()
         assert api.calls == [("set_brightness", 9)]
         assert coord.data["led_level"] == 9
@@ -287,7 +287,7 @@ def test_light_turn_on_custom_brightness():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"led_level": 0})
-        light = light_mod.IdealProLight(api, coord, {})
+        light = light_mod.IdealProLight(api, coord, {}, "entry")
         await light.async_turn_on(brightness=100)
         assert api.calls == [("set_brightness", 4)]
 
@@ -298,7 +298,7 @@ def test_light_turn_on_minimum_is_level_one():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"led_level": 0})
-        light = light_mod.IdealProLight(api, coord, {})
+        light = light_mod.IdealProLight(api, coord, {}, "entry")
         await light.async_turn_on(brightness=1)
         assert api.calls == [("set_brightness", 1)]
 
@@ -309,7 +309,7 @@ def test_light_turn_off():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"led_level": 5})
-        light = light_mod.IdealProLight(api, coord, {})
+        light = light_mod.IdealProLight(api, coord, {}, "entry")
         await light.async_turn_off()
         assert api.calls == [("set_brightness", 0)]
         assert coord.data["led_level"] == 0
@@ -322,7 +322,7 @@ def test_light_failure_does_not_update_state():
         api = FakeAPI()
         api.set_brightness_result = False
         coord = FakeCoordinator({"led_level": 5})
-        light = light_mod.IdealProLight(api, coord, {})
+        light = light_mod.IdealProLight(api, coord, {}, "entry")
         await light.async_turn_on(brightness=255)
         assert coord.data["led_level"] == 5
         assert light.state_writes == 0
@@ -331,6 +331,80 @@ def test_light_failure_does_not_update_state():
 
 
 # --- select ---------------------------------------------------------------
+
+
+def test_fan_mode_select_options_and_category():
+    select = make(select_mod.IdealProFanModeSelect)
+    assert select._attr_options == [
+        "off", "auto", "quiet", "speed_1", "speed_2", "speed_3", "turbo"
+    ]
+    assert select._attr_entity_category == "config"
+    assert select._attr_translation_key == "fan_mode"
+
+
+def test_fan_mode_select_current_option():
+    def option(data):
+        return make(select_mod.IdealProFanModeSelect, data=data).current_option
+
+    assert option({"power": "off", "fan_speed": "off"}) == "off"
+    assert option({"power": "on", "fan_speed": "auto"}) == "auto"
+    assert option({"power": "on", "fan_speed": "quiet"}) == "quiet"
+    assert option({"power": "on", "fan_speed": "turbo"}) == "turbo"
+    assert option({"power": "unknown", "fan_speed": "unknown"}) is None
+    assert option({}) is None
+
+
+def test_fan_mode_select_sets_mode():
+    for mode, level in (("auto", None), ("quiet", 1), ("speed_2", 3), ("turbo", 5)):
+        async def scenario(mode=mode, level=level):
+            api = FakeAPI()
+            coord = FakeCoordinator({"power": "off", "fan_speed": "off", "speed_level": 0})
+            select = select_mod.IdealProFanModeSelect(api, coord, {}, "entry")
+            await select.async_select_option(mode)
+            assert api.calls == [("set_speed", mode)]
+            assert coord.data == {"power": "on", "fan_speed": mode, "speed_level": level}
+            assert select.state_writes == 1
+            assert coord.refreshes == 1
+
+        run(scenario())
+
+
+def test_fan_mode_select_off_turns_device_off():
+    async def scenario():
+        api = FakeAPI()
+        coord = FakeCoordinator({"power": "on", "fan_speed": "turbo", "speed_level": 5})
+        select = select_mod.IdealProFanModeSelect(api, coord, {}, "entry")
+        await select.async_select_option("off")
+        assert api.calls == ["turn_off"]
+        assert coord.data == {"power": "off", "fan_speed": "off", "speed_level": 0}
+
+    run(scenario())
+
+
+def test_fan_mode_select_invalid_option_sends_nothing():
+    async def scenario():
+        api = FakeAPI()
+        coord = FakeCoordinator({"power": "on", "fan_speed": "auto"})
+        select = select_mod.IdealProFanModeSelect(api, coord, {}, "entry")
+        await select.async_select_option("Leise")
+        assert api.calls == []
+        assert coord.refreshes == 0
+
+    run(scenario())
+
+
+def test_fan_mode_select_failure_does_not_update_state():
+    async def scenario():
+        api = FakeAPI()
+        api.set_speed_result = False
+        coord = FakeCoordinator({"power": "on", "fan_speed": "auto", "speed_level": 2})
+        select = select_mod.IdealProFanModeSelect(api, coord, {}, "entry")
+        await select.async_select_option("turbo")
+        assert coord.data["fan_speed"] == "auto"
+        assert select.state_writes == 0
+        assert coord.refreshes == 1
+
+    run(scenario())
 
 
 def test_led_select_options_and_category():
@@ -355,7 +429,7 @@ def test_led_select_sets_level():
         async def scenario(option=option, level=level):
             api = FakeAPI()
             coord = FakeCoordinator({"led_level": 3})
-            select = select_mod.IdealProLedSelect(api, coord, {})
+            select = select_mod.IdealProLedSelect(api, coord, {}, "entry")
             await select.async_select_option(option)
             assert api.calls == [("set_brightness", level)]
             assert coord.data["led_level"] == level
@@ -369,7 +443,7 @@ def test_led_select_invalid_option_sends_nothing():
     async def scenario():
         api = FakeAPI()
         coord = FakeCoordinator({"led_level": 3})
-        select = select_mod.IdealProLedSelect(api, coord, {})
+        select = select_mod.IdealProLedSelect(api, coord, {}, "entry")
         await select.async_select_option("Aus")
         assert api.calls == []
         assert coord.data["led_level"] == 3
@@ -383,7 +457,7 @@ def test_led_select_failure_does_not_update_state():
         api = FakeAPI()
         api.set_brightness_result = False
         coord = FakeCoordinator({"led_level": 3})
-        select = select_mod.IdealProLedSelect(api, coord, {})
+        select = select_mod.IdealProLedSelect(api, coord, {}, "entry")
         await select.async_select_option("8")
         assert coord.data["led_level"] == 3
         assert select.state_writes == 0

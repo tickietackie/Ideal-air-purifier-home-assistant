@@ -8,8 +8,33 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import IdealProAPI
 from .const import DOMAIN, DEFAULT_PORT, PLATFORMS
+from .migration import async_migrate_registries
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate old config entries."""
+    if entry.version > 1:
+        # Downgrade from a future major version: refuse to load.
+        return False
+
+    if entry.minor_version < 2:
+        # 1.2: entry-based unique_ids and device identifier.
+        await async_migrate_registries(hass, entry)
+        updates = {"minor_version": 2}
+        # Very old entries have no unique_id, so a second "add" of the same
+        # host was not detected as a duplicate.
+        host = entry.data[CONF_HOST]
+        if entry.unique_id is None and not any(
+            other.unique_id == host
+            for other in hass.config_entries.async_entries(DOMAIN)
+        ):
+            updates["unique_id"] = host
+        hass.config_entries.async_update_entry(entry, **updates)
+
+    return True
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     host = entry.data[CONF_HOST]

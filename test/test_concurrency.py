@@ -419,7 +419,7 @@ def test_entity_percentage_drag_sends_only_final_speed():
         dev.delay = 0.01
         api = DeviceAPI.build(dev)
         coord = FakeCoordinator({"power": "on", "fan_speed": "auto", "speed_level": 3})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
 
         results = await asyncio.wait_for(
             asyncio.gather(
@@ -444,7 +444,7 @@ def test_entity_switch_burst_toggles_device_once():
         dev.delay = 0.01
         api = DeviceAPI.build(dev)
         coord = FakeCoordinator({"power": "on"})
-        switch = switch_mod.IdealProSwitch(api, coord, {})
+        switch = switch_mod.IdealProSwitch(api, coord, {}, "entry")
 
         results = await asyncio.wait_for(
             asyncio.gather(
@@ -469,7 +469,7 @@ def test_entity_light_drag_sends_only_final_brightness():
         dev.delay = 0.01
         api = DeviceAPI.build(dev)
         coord = FakeCoordinator({"led_level": 3})
-        light = light_mod.IdealProLight(api, coord, {})
+        light = light_mod.IdealProLight(api, coord, {}, "entry")
 
         await asyncio.wait_for(
             asyncio.gather(
@@ -519,7 +519,7 @@ def test_entity_slider_off_then_back_ends_running():
         dev.delay = 0.01
         api = DeviceAPI.build(dev)
         coord = FakeCoordinator({"power": "on", "fan_speed": "speed_2", "speed_level": 3})
-        fan = fan_mod.IdealProFan(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
 
         await asyncio.wait_for(
             asyncio.gather(
@@ -545,9 +545,9 @@ def test_entities_sharing_one_api_coexist_under_burst():
         coord = FakeCoordinator(
             {"power": "on", "fan_speed": "speed_2", "speed_level": 3, "led_level": 3}
         )
-        fan = fan_mod.IdealProFan(api, coord, {})
-        switch = switch_mod.IdealProSwitch(api, coord, {})
-        light = light_mod.IdealProLight(api, coord, {})
+        fan = fan_mod.IdealProFan(api, coord, {}, "entry")
+        switch = switch_mod.IdealProSwitch(api, coord, {}, "entry")
+        light = light_mod.IdealProLight(api, coord, {}, "entry")
 
         await asyncio.wait_for(
             asyncio.gather(

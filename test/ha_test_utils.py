@@ -221,6 +221,9 @@ def _install_ha_stubs():
     device_registry = _stub_module("homeassistant.helpers.device_registry")
     device_registry.DeviceInfo = _DeviceInfo
 
+    # Real registries are replaced by fakes in the migration tests.
+    _stub_module("homeassistant.helpers.entity_registry")
+
     percentage = _stub_module("homeassistant.util.percentage")
     percentage.ordered_list_item_to_percentage = ordered_list_item_to_percentage
     percentage.percentage_to_ordered_list_item = percentage_to_ordered_list_item
@@ -245,6 +248,7 @@ def _install_ha_stubs():
     sensor.SensorStateClass = _SensorStateClass
 
     const.EntityCategory = _EntityCategory
+    const.CONF_HOST = "host"
     core.callback = _callback
     return True
 

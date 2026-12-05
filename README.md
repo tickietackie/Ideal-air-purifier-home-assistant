@@ -46,6 +46,8 @@ This integration is designed for Ideal Pro devices (e.g., air purifiers like AP3
 4.  Enter the **IP address** of your device (port 8899 is default).
 5.  Submit.
 
+If the purifier later gets a new IP address (e.g. after a router change), open the integration's menu and choose **Reconfigure** to enter the new address. Entities, history and automations are kept.
+
 ## Usage
 
 Once configured, the following entities will appear in your Home Assistant instance (e.g., `ideal_pro`):
@@ -56,6 +58,9 @@ Once configured, the following entities will appear in your Home Assistant insta
     *   Set the fan speed with a five-step slider: `Quiet`, `Speed 1-3`, and `Turbo`.
     *   HomeKit uses its native Auto/Manual control rather than creating a switch tile for every preset.
     *   In Auto mode, the speed slider follows the device's current Auto stage.
+*   **Fan Mode Select** (`select.ideal_pro_fan_mode`, in the device's Configuration section):
+    *   Pick the mode by name: `off`, `auto`, `quiet`, `speed_1`, `speed_2`, `speed_3` or `turbo`.
+    *   HomeKit Bridge skips it by default, so HomeKit keeps the Auto/Manual control and the speed slider.
 *   **Switch Entity** (`switch.ideal_pro`):
     *   Main power toggle: on for any running mode (including Auto), off when the purifier is off.
 *   **LED Light** (`light.ideal_pro_led`):
@@ -106,7 +111,7 @@ The `test/` directory contains useful scripts for testing device connectivity an
       verification/retry behavior for fan speeds and LED brightness.
 
 7.  **Entity Tests** (`test/test_entities.py`):
-    *   Offline tests for every exposed entity (switch, fan, light, select, sensors)
+    *   Offline tests for every exposed entity (switch, fan, light, selects, sensors)
       using minimal Home Assistant stubs; covers state mapping, percentage
       conversion and HomeKit-relevant behavior.
 

@@ -17,6 +17,7 @@ OFFLINE_TESTS = [
     "test_api_modes.py",
     "test_concurrency.py",
     "test_entities.py",
+    "test_migration.py",
 ]
 
 

@@ -9,7 +9,13 @@ from homeassistant.components.sensor import (
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, build_device_info
+from .const import (
+    DOMAIN,
+    KEY_PM25,
+    build_device_info,
+    diagnostic_key,
+    entity_unique_id,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -19,14 +25,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
     data = hass.data[DOMAIN][entry.entry_id]
     api = data["api"]
     coordinator = data["coordinator"]
-    device_info = build_device_info(api.host)
+    device_info = build_device_info(entry)
     async_add_entities(
         [
-            IdealProPM25Sensor(api, coordinator, device_info),
-            IdealProFanRPMSensor(api, coordinator, device_info),
-            IdealProAutoStageSensor(api, coordinator, device_info),
-            IdealProBoostSensor(api, coordinator, device_info),
-            IdealProOperatingHoursSensor(api, coordinator, device_info),
+            IdealProPM25Sensor(api, coordinator, device_info, entry.entry_id),
+            IdealProFanRPMSensor(api, coordinator, device_info, entry.entry_id),
+            IdealProAutoStageSensor(api, coordinator, device_info, entry.entry_id),
+            IdealProBoostSensor(api, coordinator, device_info, entry.entry_id),
+            IdealProOperatingHoursSensor(api, coordinator, device_info, entry.entry_id),
         ],
         True,
     )
@@ -45,10 +51,10 @@ class IdealProPM25Sensor(CoordinatorEntity, SensorEntity):
     _attr_icon = "mdi:blur"
     _attr_name = "Ideal Pro PM2.5"
 
-    def __init__(self, api, coordinator, device_info):
+    def __init__(self, api, coordinator, device_info, entry_id):
         super().__init__(coordinator)
         self._api = api
-        self._attr_unique_id = f"idealpro_{api.host}_pm25"
+        self._attr_unique_id = entity_unique_id(entry_id, KEY_PM25)
         self._attr_device_info = device_info
 
     @property
@@ -77,10 +83,10 @@ class IdealProDiagnosticSensor(CoordinatorEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _field = ""
 
-    def __init__(self, api, coordinator, device_info):
+    def __init__(self, api, coordinator, device_info, entry_id):
         super().__init__(coordinator)
         self._api = api
-        self._attr_unique_id = f"idealpro_{api.host}_{self._field.lower()}"
+        self._attr_unique_id = entity_unique_id(entry_id, diagnostic_key(self._field))
         self._attr_device_info = device_info
 
     def _raw(self):

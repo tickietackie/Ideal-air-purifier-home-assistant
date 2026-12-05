@@ -7,7 +7,7 @@ from homeassistant.util.percentage import (
     ordered_list_item_to_percentage,
     percentage_to_ordered_list_item,
 )
-from .const import DOMAIN, build_device_info
+from .const import DOMAIN, KEY_FAN, build_device_info, entity_unique_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,8 +31,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
     data = hass.data[DOMAIN][entry.entry_id]
     api = data["api"]
     coordinator = data["coordinator"]
-    device_info = build_device_info(api.host)
-    async_add_entities([IdealProFan(api, coordinator, device_info)], True)
+    device_info = build_device_info(entry)
+    async_add_entities([IdealProFan(api, coordinator, device_info, entry.entry_id)], True)
 
 
 class IdealProFan(CoordinatorEntity, FanEntity):
@@ -49,11 +49,11 @@ class IdealProFan(CoordinatorEntity, FanEntity):
     _attr_name = "Ideal Pro Fan"
     _attr_icon = "mdi:fan"
 
-    def __init__(self, api, coordinator, device_info):
+    def __init__(self, api, coordinator, device_info, entry_id):
         """Initialize the fan."""
         super().__init__(coordinator)
         self._api = api
-        self._attr_unique_id = f"idealpro_{api.host}_fan"
+        self._attr_unique_id = entity_unique_id(entry_id, KEY_FAN)
         self._attr_device_info = device_info
 
     # -------------------------

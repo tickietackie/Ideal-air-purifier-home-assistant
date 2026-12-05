@@ -7,6 +7,13 @@
         "data": {
           "host": "Host"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Ideal Pro",
+        "description": "Change the IP address of the Ideal Pro device, e.g. after it got a new address from the router.",
+        "data": {
+          "host": "Host"
+        }
       }
     },
     "error": {
@@ -14,11 +21,24 @@
       "no_response": "The device was reachable but did not return a status response."
     },
     "abort": {
-      "already_configured": "This device is already configured."
+      "already_configured": "This device is already configured.",
+      "reconfigure_successful": "The device has been reconfigured."
     }
   },
   "entity": {
     "select": {
+      "fan_mode": {
+        "name": "Fan mode",
+        "state": {
+          "off": "Off",
+          "auto": "Auto",
+          "quiet": "Quiet",
+          "speed_1": "Speed 1",
+          "speed_2": "Speed 2",
+          "speed_3": "Speed 3",
+          "turbo": "Turbo"
+        }
+      },
       "led_level": {
         "name": "LED level",
         "state": {
