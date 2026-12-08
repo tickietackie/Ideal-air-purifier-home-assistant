@@ -1,28 +1,77 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Ideal Pro",
-        "description": "Gib die IP-Adresse deines Ideal-Pro-Geräts ein. Standardmäßig wird Port 8899 verwendet.",
+        "description": "Im Netzwerk hat kein Ideal-Pro-Luftreiniger geantwortet.",
+        "menu_options": {
+          "new_device": "Neuen Luftreiniger einrichten (noch nicht im WLAN)",
+          "manual": "IP-Adresse manuell eingeben"
+        }
+      },
+      "pick_device": {
+        "title": "Luftreiniger auswählen",
+        "description": "Diese Ideal-Pro-Luftreiniger wurden im Netzwerk gefunden.",
+        "data": {
+          "device": "Luftreiniger"
+        }
+      },
+      "manual": {
+        "title": "Ideal Pro",
+        "description": "Gib die IP-Adresse deines Ideal-Pro-Luftreinigers ein. Standardmäßig wird Port 8899 verwendet.",
         "data": {
           "host": "Host"
         }
       },
+      "new_device": {
+        "title": "Neuen Luftreiniger einrichten",
+        "description": "1. WLAN des Luftreinigers zurücksetzen:\n   - **AP30 PRO / AP40 PRO:** Bei eingeschaltetem Luftreiniger und aktiviertem WLAN die **Schalt-Taste** und die **WLAN-Taste** gleichzeitig gedrückt halten, bis die Schalt-Taste pink blinkt.\n   - **AP60 PRO / AP80 PRO / AP140 PRO:** Netzstecker ziehen, die Taste **Quiet** gedrückt halten, den Stecker wieder einstecken und weiter gedrückt halten, bis die Luftqualitätsanzeige pink blinkt.\n2. Mit dem Handy das offene WLAN **{ssid}** verbinden und [{url}]({url}) öffnen (Benutzer `admin`, Passwort `admin`).\n3. Unter **STA Setting** auf **Scan** tippen, das eigene 2,4-GHz-WLAN wählen, das Passwort eingeben und **Save** tippen. Den Neustart bestätigen, nach dem die Seite fragt. Das Modul startet neu, bleibt aber im AP-Modus.\n4. Das Handy wieder mit **{ssid}** verbinden, falls es getrennt wurde, und die Seite neu laden. Unter **Work Mode** **AP mode** auf **STA mode** umstellen, **Save** tippen und den Neustart wieder bestätigen.\n5. Das Handy wieder mit dem eigenen WLAN verbinden, etwa 30 Sekunden warten und **Absenden** drücken. Home Assistant sucht dann nach dem Luftreiniger.\n\nVom Computer aus erledigt `tools/ideal_wifi_setup.py` aus dem Repository der Integration die Schritte 3 und 4 mit einem Befehl."
+      },
+      "discovery_confirm": {
+        "title": "Ideal Pro",
+        "description": "Den Ideal-Pro-Luftreiniger unter {host} einrichten?"
+      },
       "reconfigure": {
         "title": "Ideal Pro neu konfigurieren",
-        "description": "Ändere die IP-Adresse des Ideal-Pro-Geräts, z. B. wenn es vom Router eine neue Adresse bekommen hat.",
+        "description": "Was möchtest du ändern?",
+        "menu_options": {
+          "reconfigure_host": "IP-Adresse",
+          "wifi": "WLAN"
+        }
+      },
+      "reconfigure_host": {
+        "title": "IP-Adresse ändern",
+        "description": "Ändere die IP-Adresse des Ideal-Pro-Luftreinigers, z. B. wenn er vom Router eine neue Adresse bekommen hat.",
         "data": {
           "host": "Host"
+        }
+      },
+      "wifi": {
+        "title": "WLAN wechseln",
+        "description": "Der Luftreiniger ist aktuell auf **{current}** eingestellt. Wähle das WLAN, mit dem er sich verbinden soll; die Liste stammt aus dem Scan des Luftreinigers (für ein verstecktes WLAN den Namen eintippen). Es gehen nur 2,4-GHz-Netze.\n\nDer Luftreiniger startet danach neu. Prüfe das Passwort genau: Mit einem falschen Passwort lässt er sich nur zurückholen, indem du sein WLAN zurücksetzt und ihn über seinen Hotspot neu einrichtest.",
+        "data": {
+          "ssid": "WLAN",
+          "password": "Passwort"
         }
       }
     },
     "error": {
       "cannot_connect": "Verbindung zum Gerät fehlgeschlagen. Prüfe die IP-Adresse und ob das Gerät eingeschaltet ist.",
-      "no_response": "Das Gerät war erreichbar, hat aber keinen Status zurückgegeben."
+      "no_response": "Das Gerät war erreichbar, hat aber keinen Status zurückgegeben.",
+      "not_found": "Noch kein neuer Luftreiniger gefunden. Warte noch etwas und drücke erneut auf Absenden.",
+      "wep_unsupported": "Dieses WLAN nutzt WEP, das der Luftreiniger nicht unterstützt.",
+      "invalid_password": "WPA-Passwörter sind 8 bis 63 Zeichen lang und dürfen kein Komma enthalten.",
+      "password_not_needed": "Dieses WLAN ist offen; lass das Passwort leer.",
+      "wifi_failed": "Der Luftreiniger hat die neuen Einstellungen nicht bestätigt. Versuche es noch einmal."
     },
     "abort": {
       "already_configured": "Dieses Gerät ist bereits eingerichtet.",
-      "reconfigure_successful": "Das Gerät wurde neu konfiguriert."
+      "reconfigure_successful": "Das Gerät wurde neu konfiguriert.",
+      "cannot_connect": "Das WLAN-Modul des Luftreinigers hat nicht geantwortet.",
+      "not_ideal_device": "Dieses Gerät ist kein Ideal-Pro-Luftreiniger.",
+      "wrong_device": "Unter dieser Adresse antwortet ein anderer Luftreiniger.",
+      "wifi_changed": "Der Luftreiniger startet neu und verbindet sich mit **{ssid}**. Home Assistant findet ihn von selbst wieder, auch wenn er eine neue IP-Adresse bekommt."
     }
   },
   "entity": {

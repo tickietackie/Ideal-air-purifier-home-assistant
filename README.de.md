@@ -41,12 +41,46 @@ Die Integration ist für Ideal-Pro-Geräte gedacht (z. B. Luftreiniger AP30, AP4
 ### Einrichtung
 
 1.  In Home Assistant **Einstellungen** -> **Geräte & Dienste** öffnen.
-2.  **+ Integration hinzufügen** klicken.
-3.  Nach „Ideal Pro“ suchen und auswählen.
-4.  Die **IP-Adresse** des Geräts eingeben (Port 8899 ist voreingestellt).
-5.  Absenden.
+2.  Luftreiniger im Netzwerk erscheinen dort meist unter **Entdeckt**; auf **Hinzufügen** klicken.
+3.  Sonst **+ Integration hinzufügen** klicken und nach „Ideal Pro“ suchen. Home Assistant durchsucht das Netzwerk und listet alle gefundenen Luftreiniger auf. Antwortet keiner, **IP-Adresse manuell eingeben** wählen (Port 8899 ist voreingestellt) oder **Neuen Luftreiniger einrichten** für einen, der noch nicht im WLAN ist (siehe unten).
 
-Bekommt der Luftreiniger später eine neue IP-Adresse (z. B. nach einem Routerwechsel), im Menü der Integration **Neu konfigurieren** wählen und die neue Adresse eintragen. Entities, Verlauf und Automationen bleiben erhalten.
+Die Integration erkennt jeden Luftreiniger an seiner MAC-Adresse. Vergibt der Router eine neue IP-Adresse, findet Home Assistant den Luftreiniger von selbst wieder: über die DHCP-Erkennung oder indem es das Netzwerk durchsucht, sobald die alte Adresse nicht mehr antwortet. Entities, Verlauf und Automationen bleiben erhalten. **Neu konfigurieren** bietet zwei Optionen:
+
+*   **IP-Adresse**: eine neue Adresse von Hand eintragen.
+*   **WLAN**: den Luftreiniger in ein anderes WLAN umziehen, z. B. bevor der Router getauscht wird. Die Liste der Netze stammt aus dem Scan des Luftreinigers, mit Signalstärke. Der Luftreiniger startet danach neu. Mit einem falschen Passwort lässt er sich nur über ein Zurücksetzen des WLAN und die Hotspot-Einrichtung unten zurückholen.
+
+### WLAN-Einrichtung ohne App
+
+Ideal stellt die App IDEALAIRPRO und ihre Server ein. Luftreiniger, die schon im WLAN sind, laufen mit dieser Integration weiter: Sie spricht das Gerät lokal an und nutzt keine Cloud. Neue oder zurückgesetzte Luftreiniger lassen sich ohne App ins WLAN bringen.
+
+Im Luftreiniger steckt ein WLAN-Modul HF-LPT120 von Hi-Flying (Modul-ID `IDEAL` nach dem Zurücksetzen, `IDEAL_NET` nach der Einrichtung per App). Es hat einen Einrichtungs-Hotspot, eine kleine Weboberfläche und ein Konfigurationsprotokoll über UDP-Port 48899, das kein Passwort braucht. Home Assistant nutzt dieses Protokoll für die Erkennung und den WLAN-Wechsel.
+
+Ein zurückgesetzter Luftreiniger ist nur über seinen eigenen Hotspot erreichbar. Ein Schritt passiert deshalb außerhalb von Home Assistant: Ein Gerät muss sich mit dem Hotspot verbinden und die WLAN-Daten senden. Home Assistant zeigt diese Schritte unter **Neuen Luftreiniger einrichten** an.
+
+1.  WLAN des Luftreinigers zurücksetzen. Die Tasten hängen vom Modell ab:
+    *   **AP30 PRO / AP40 PRO:** Bei eingeschaltetem Luftreiniger und aktiviertem WLAN die **Schalt-Taste** und die **WLAN-Taste** gleichzeitig gedrückt halten, bis die Schalt-Taste **pink** blinkt.
+    *   **AP60 PRO / AP80 PRO / AP140 PRO:** Netzstecker ziehen, die Taste **Quiet** gedrückt halten, den Stecker wieder einstecken und weiter gedrückt halten, bis die Luftqualitätsanzeige **pink** blinkt.
+2.  Handy oder Computer mit dem offenen WLAN **`IDEAL`** verbinden. Dort ist der Luftreiniger unter `10.10.100.254` erreichbar.
+3.  Die WLAN-Daten senden, auf einem der beiden Wege:
+    *   **Browser (Handy):** `http://10.10.100.254` öffnen (Benutzer `admin`, Passwort `admin`).
+        1.  Unter **STA Setting** auf **Scan** tippen, das eigene 2,4-GHz-WLAN wählen, das Passwort eingeben und **Save** tippen. Den Neustart bestätigen, nach dem die Seite fragt. Das Modul startet neu („Rebooting Successful!“), bleibt aber im AP-Modus.
+        2.  Das Handy wieder mit `IDEAL` verbinden, falls es getrennt wurde, und die Seite neu laden. Unter **Work Mode** **AP mode** auf **STA mode** umstellen, **Save** tippen und den Neustart wieder bestätigen.
+    *   **Skript (Computer):** Folgenden Befehl ausführen und das WLAN-Passwort eingeben, wenn danach gefragt wird. Das Skript braucht nur Python 3, keine weiteren Pakete:
+        ```bash
+        python3 tools/ideal_wifi_setup.py setup --ssid "MeinWLAN"
+        ```
+4.  Der Luftreiniger startet neu und verbindet sich mit dem WLAN. Handy oder Computer wieder mit dem eigenen WLAN verbinden. Home Assistant erkennt den Luftreiniger, oder unter **Neuen Luftreiniger einrichten** auf **Absenden** drücken, um nach ihm zu suchen.
+
+Hinweise:
+
+*   Das Modul kann nur 2,4-GHz-Netze und kein WEP. Voreingestellt ist WPA2-PSK; das Skript kennt außerdem `--auth WPAPSK` und `--auth OPEN`. Passwörter mit Komma werden abgelehnt, weil die kommagetrennte Befehlssyntax des Moduls sie zerteilen könnte.
+*   Weitere Skript-Befehle: `discover` listet alle Luftreiniger im aktuellen Netz auf, `info --host <ip>` zeigt die WLAN-Einstellungen an (nur lesend; das gespeicherte Passwort wird nie ausgelesen), `scan --host <ip>` listet die Netze auf, die der Luftreiniger sieht.
+*   Vollständig getestet mit einem AP40 PRO (Modul-Firmware 2.0.10), per Skript und per Browser.
+*   Taucht das WLAN `IDEAL` nach dem Zurücksetzen nicht auf, prüfen, ob das WLAN aktiviert ist:
+    *   **AP30 PRO / AP40 PRO:** Bei eingeschaltetem Luftreiniger die **WLAN-Taste** antippen. Die Schalt-Taste blinkt blau (WLAN an) oder weiß (aus); während sie blinkt, die WLAN-Taste noch einmal antippen, um das WLAN ein- oder auszuschalten.
+    *   **AP60 PRO / AP80 PRO / AP140 PRO:** Bei eingestecktem, ausgeschaltetem Luftreiniger die Taste **Quiet** gedrückt halten, bis die Luftqualitätsanzeige blinkt. Blinkt sie blau, ist das WLAN an, blinkt sie weiß, ist es aus.
+*   Die Schritte zum Zurücksetzen stammen aus den Anleitungen: AP30/AP40 PRO und AP80 PRO (vollständige Anleitungen), AP60 PRO und AP140 PRO (ManualsLib). Getestet ist das Zurücksetzen beim AP40 PRO.
+*   Jeder im Netzwerk kann die WLAN-Einstellungen des Luftreinigers über das Protokoll oder die Weboberfläche (`admin`/`admin`) ändern. Ein eigenes Login für die Weboberfläche lässt sich dort unter **Account** setzen; das UDP-Protokoll hat gar kein Passwort.
 
 ## Verwendung
 

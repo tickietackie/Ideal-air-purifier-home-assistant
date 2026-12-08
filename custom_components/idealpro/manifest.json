@@ -5,10 +5,18 @@
     "@tickietackie"
   ],
   "config_flow": true,
+  "dhcp": [
+    {
+      "macaddress": "289C6E*"
+    },
+    {
+      "registered_devices": true
+    }
+  ],
   "documentation": "https://github.com/tickietackie/Ideal-air-purifier-home-assistant",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/tickietackie/Ideal-air-purifier-home-assistant/issues",
   "requirements": [],
-  "version": "1.2.0"
+  "version": "1.3.0"
 }

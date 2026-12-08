@@ -18,6 +18,8 @@ OFFLINE_TESTS = [
     "test_concurrency.py",
     "test_entities.py",
     "test_migration.py",
+    "test_wifi_setup.py",
+    "test_config_flow.py",
 ]
 
 

@@ -41,12 +41,46 @@ This integration is designed for Ideal Pro devices (e.g., air purifiers like AP3
 ### Configuration
 
 1.  In the Home Assistant frontend, navigate to **Settings** -> **Devices & Services**.
-2.  Click the **+ Add Integration** button.
-3.  Search for "Ideal Pro" and select it.
-4.  Enter the **IP address** of your device (port 8899 is default).
-5.  Submit.
+2.  Purifiers on your network usually show up there as **Discovered**; click **Add**.
+3.  Otherwise click **+ Add Integration** and search for "Ideal Pro". Home Assistant searches the network and lists every purifier it finds. If none answers, choose **Enter IP address manually** (port 8899 is the default) or **Set up a new purifier** for one that is not on Wi-Fi yet (see below).
 
-If the purifier later gets a new IP address (e.g. after a router change), open the integration's menu and choose **Reconfigure** to enter the new address. Entities, history and automations are kept.
+The integration identifies each purifier by its MAC address. If the router hands out a new IP address, Home Assistant finds the purifier again on its own, through DHCP discovery or by searching the network when the old address stops answering. Entities, history and automations are kept. **Reconfigure** offers two options:
+
+*   **IP address**: enter a new address by hand.
+*   **Wi-Fi network**: move the purifier to another Wi-Fi network, e.g. before you replace your router. The list of networks comes from the purifier's own scan, with signal strength. The purifier restarts afterwards. With a wrong password it can only be brought back through a WLAN reset and the hotspot setup below.
+
+### Wi-Fi Setup Without the App
+
+Ideal is shutting down the IDEALAIRPRO app and its servers. Purifiers that are already on your Wi-Fi keep working with this integration: it talks to the device locally and never uses the cloud. New or reset purifiers can be put on Wi-Fi without the app.
+
+The purifier's Wi-Fi module is a Hi-Flying HF-LPT120 (module ID `IDEAL` after a WLAN reset, `IDEAL_NET` once the app has set it up). It has a setup hotspot, a small web interface and a configuration protocol on UDP port 48899 that needs no password. Home Assistant uses that protocol for discovery and the Wi-Fi change.
+
+A reset purifier only listens on its own hotspot, so one step happens outside Home Assistant: something has to join the hotspot and send your Wi-Fi details. Home Assistant shows these steps under **Set up a new purifier**.
+
+1.  Reset the purifier's WLAN. The buttons depend on the model:
+    *   **AP30 PRO / AP40 PRO:** with the purifier switched on and WLAN enabled, hold the **switch button** and the **WLAN button** together until the switch button flashes **pink**.
+    *   **AP60 PRO / AP80 PRO / AP140 PRO:** unplug the purifier, hold the **Quiet** button, plug it back in and keep holding until the air quality indicator flashes **pink**.
+2.  Join the open Wi-Fi network **`IDEAL`** with your phone or computer. The purifier is reachable there at `10.10.100.254`.
+3.  Send your Wi-Fi details, either way works:
+    *   **Browser (phone):** open `http://10.10.100.254` (user `admin`, password `admin`).
+        1.  Under **STA Setting**, press **Scan**, pick your 2.4 GHz network, enter its password and press **Save**. Confirm the reboot the page asks for. The module restarts ("Rebooting Successful!") but stays in AP mode.
+        2.  Reconnect to `IDEAL` if your phone dropped off and reload the page. Under **Work Mode**, change **AP mode** to **STA mode**, press **Save** and confirm the reboot again.
+    *   **Script (computer):** run the following and enter your Wi-Fi password when asked. It needs only Python 3, no extra packages:
+        ```bash
+        python3 tools/ideal_wifi_setup.py setup --ssid "MyWiFi"
+        ```
+4.  The purifier reboots and joins your network. Reconnect your phone or computer to your own Wi-Fi. Home Assistant discovers the purifier, or press **Submit** in **Set up a new purifier** to search for it.
+
+Notes:
+
+*   The module supports 2.4 GHz networks only, and no WEP. WPA2-PSK is the default; the script also takes `--auth WPAPSK` and `--auth OPEN`. Passwords with a comma are refused, because the module's comma-separated command syntax could split them.
+*   Other script commands: `discover` lists every purifier on the current network, `info --host <ip>` shows its Wi-Fi settings (read-only; the stored password is never read), `scan --host <ip>` lists the networks the purifier can see.
+*   Tested end-to-end on an AP40 PRO (module firmware 2.0.10), both with the script and with the browser steps.
+*   If the `IDEAL` network does not show up after the reset, check that WLAN is enabled:
+    *   **AP30 PRO / AP40 PRO:** with the purifier switched on, tap the **WLAN button**. The switch button flashes blue (WLAN on) or white (off); tap the WLAN button again while it flashes to switch WLAN on or off.
+    *   **AP60 PRO / AP80 PRO / AP140 PRO:** with the purifier plugged in and switched off, hold the **Quiet** button until the air quality indicator flashes: blue means WLAN is on, white means it is off.
+*   The reset steps come from the manuals: AP30/AP40 PRO and AP80 PRO (full manuals), AP60 PRO and AP140 PRO (ManualsLib). The AP40 PRO reset was tested.
+*   Anyone on your network can change the purifier's Wi-Fi settings through the protocol or the web interface (`admin`/`admin`). You can set your own web login under **Account** in the web interface; the UDP protocol has no password at all.
 
 ## Usage
 
@@ -115,7 +149,17 @@ The `test/` directory contains useful scripts for testing device connectivity an
       using minimal Home Assistant stubs; covers state mapping, percentage
       conversion and HomeKit-relevant behavior.
 
-8.  **Concurrency Tests** (`test/test_concurrency.py`):
+8.  **Wi-Fi Module Tests** (`test/test_wifi_setup.py`):
+    *   Offline tests of `hf_module.py` and `tools/ideal_wifi_setup.py` against
+      a simulated Wi-Fi module: command order, retries, error replies, the
+      network scan and credential checks.
+
+9.  **Config Flow Tests** (`test/test_config_flow.py`):
+    *   Offline tests of discovery, manual setup, DHCP address updates,
+      reconfigure (IP and Wi-Fi), MAC-based unique_ids and rediscovery after
+      an IP change.
+
+10. **Concurrency Tests** (`test/test_concurrency.py`):
     *   Offline tests for rapid command bursts (slider drags, HomeKit
       toggles): commands are serialized on the device connection, a burst
       collapses into its final target per control channel, the last intent

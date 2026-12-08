@@ -1,28 +1,77 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Ideal Pro",
-        "description": "Enter the IP address of your Ideal Pro device. Port 8899 is used by default.",
+        "description": "No Ideal Pro purifier answered on your network.",
+        "menu_options": {
+          "new_device": "Set up a new purifier (not on Wi-Fi yet)",
+          "manual": "Enter IP address manually"
+        }
+      },
+      "pick_device": {
+        "title": "Choose a purifier",
+        "description": "These Ideal Pro purifiers were found on your network.",
+        "data": {
+          "device": "Purifier"
+        }
+      },
+      "manual": {
+        "title": "Ideal Pro",
+        "description": "Enter the IP address of your Ideal Pro purifier. Port 8899 is used by default.",
         "data": {
           "host": "Host"
         }
       },
+      "new_device": {
+        "title": "Set up a new purifier",
+        "description": "1. Reset the purifier's WLAN:\n   - **AP30 PRO / AP40 PRO:** with the purifier switched on and WLAN enabled, hold the **switch button** and the **WLAN button** together until the switch button flashes pink.\n   - **AP60 PRO / AP80 PRO / AP140 PRO:** unplug the purifier, hold the **Quiet** button, plug it back in and keep holding until the air quality indicator flashes pink.\n2. On your phone, join the open Wi-Fi network **{ssid}** and open [{url}]({url}) (user `admin`, password `admin`).\n3. Under **STA Setting**, press **Scan**, pick your 2.4 GHz network, enter its password and press **Save**. Confirm the reboot the page asks for. The module restarts but stays in AP mode.\n4. Reconnect your phone to **{ssid}** if it dropped off and reload the page. Under **Work Mode**, change **AP mode** to **STA mode**, press **Save** and confirm the reboot again.\n5. Reconnect your phone to your own Wi-Fi, wait about 30 seconds and press **Submit**. Home Assistant then searches for the purifier.\n\nFrom a computer, `tools/ideal_wifi_setup.py` in the integration's repository does steps 3 and 4 in one command."
+      },
+      "discovery_confirm": {
+        "title": "Ideal Pro",
+        "description": "Set up the Ideal Pro purifier at {host}?"
+      },
       "reconfigure": {
         "title": "Reconfigure Ideal Pro",
-        "description": "Change the IP address of the Ideal Pro device, e.g. after it got a new address from the router.",
+        "description": "What do you want to change?",
+        "menu_options": {
+          "reconfigure_host": "IP address",
+          "wifi": "Wi-Fi network"
+        }
+      },
+      "reconfigure_host": {
+        "title": "Change IP address",
+        "description": "Change the IP address of the Ideal Pro purifier, e.g. after it got a new address from the router.",
         "data": {
           "host": "Host"
+        }
+      },
+      "wifi": {
+        "title": "Change Wi-Fi network",
+        "description": "The purifier is currently set to **{current}**. Pick the network it should join; the list comes from the purifier's own scan (type a name for a hidden network). Only 2.4 GHz networks work.\n\nThe purifier restarts afterwards. Check the password carefully: with a wrong one, the purifier can only be brought back by resetting its WLAN and setting it up again through its hotspot.",
+        "data": {
+          "ssid": "Network",
+          "password": "Password"
         }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect to the device. Check the IP address and that the device is powered on.",
-      "no_response": "The device was reachable but did not return a status response."
+      "no_response": "The device was reachable but did not return a status response.",
+      "not_found": "No new purifier answered yet. Wait a little longer and press Submit again.",
+      "wep_unsupported": "This network uses WEP, which the purifier does not support.",
+      "invalid_password": "WPA passwords are 8-63 characters long and must not contain a comma.",
+      "password_not_needed": "This network is open; leave the password empty.",
+      "wifi_failed": "The purifier did not confirm the new settings. Try again."
     },
     "abort": {
       "already_configured": "This device is already configured.",
-      "reconfigure_successful": "The device has been reconfigured."
+      "reconfigure_successful": "The device has been reconfigured.",
+      "cannot_connect": "The purifier's Wi-Fi module did not answer.",
+      "not_ideal_device": "This device is not an Ideal Pro purifier.",
+      "wrong_device": "A different purifier answers at this address.",
+      "wifi_changed": "The purifier is restarting and joining **{ssid}**. Home Assistant finds it again on its own, even if it gets a new IP address."
     }
   },
   "entity": {

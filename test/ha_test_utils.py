@@ -220,6 +220,7 @@ def _install_ha_stubs():
 
     device_registry = _stub_module("homeassistant.helpers.device_registry")
     device_registry.DeviceInfo = _DeviceInfo
+    device_registry.CONNECTION_NETWORK_MAC = "mac"
 
     # Real registries are replaced by fakes in the migration tests.
     _stub_module("homeassistant.helpers.entity_registry")
