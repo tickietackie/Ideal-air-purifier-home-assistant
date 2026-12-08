@@ -10,7 +10,8 @@ integration; run this script from a checkout of the repository.
 Typical first-time setup:
 
   1. Reset the purifier's WLAN until it flashes pink:
-     AP30/AP40 PRO: switched on, hold the switch button and the WLAN button.
+     AP30/AP40 PRO: switched on, hold the switch button and the WLAN button;
+     keep holding until the pink flashing stops, then let go.
      AP60/AP80/AP140 PRO: unplug, hold Quiet, plug back in, keep holding.
   2. Join the open Wi-Fi network "IDEAL" with this computer.
   3. Run:  python3 tools/ideal_wifi_setup.py setup --ssid "MyWiFi"

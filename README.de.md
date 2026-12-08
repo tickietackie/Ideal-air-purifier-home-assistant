@@ -58,7 +58,7 @@ Im Luftreiniger steckt ein WLAN-Modul HF-LPT120 von Hi-Flying (Modul-ID `IDEAL` 
 Ein zurückgesetzter Luftreiniger ist nur über seinen eigenen Hotspot erreichbar. Ein Schritt passiert deshalb außerhalb von Home Assistant: Ein Gerät muss sich mit dem Hotspot verbinden und die WLAN-Daten senden. Home Assistant zeigt diese Schritte unter **Neuen Luftreiniger einrichten** an.
 
 1.  WLAN des Luftreinigers zurücksetzen. Die Tasten hängen vom Modell ab:
-    *   **AP30 PRO / AP40 PRO:** Bei eingeschaltetem Luftreiniger und aktiviertem WLAN die **Schalt-Taste** und die **WLAN-Taste** gleichzeitig gedrückt halten, bis die Schalt-Taste **pink** blinkt.
+    *   **AP30 PRO / AP40 PRO:** Bei eingeschaltetem Luftreiniger und aktiviertem WLAN die **Schalt-Taste** und die **WLAN-Taste** gleichzeitig gedrückt halten, bis die Schalt-Taste **pink** blinkt. Weiter gedrückt halten, bis das pinke Blinken aufhört, erst dann loslassen.
     *   **AP60 PRO / AP80 PRO / AP140 PRO:** Netzstecker ziehen, die Taste **Quiet** gedrückt halten, den Stecker wieder einstecken und weiter gedrückt halten, bis die Luftqualitätsanzeige **pink** blinkt.
 2.  Handy oder Computer mit dem offenen WLAN **`IDEAL`** verbinden. Dort ist der Luftreiniger unter `10.10.100.254` erreichbar.
 3.  Die WLAN-Daten senden, auf einem der beiden Wege:
@@ -79,7 +79,7 @@ Hinweise:
 *   Taucht das WLAN `IDEAL` nach dem Zurücksetzen nicht auf, prüfen, ob das WLAN aktiviert ist:
     *   **AP30 PRO / AP40 PRO:** Bei eingeschaltetem Luftreiniger die **WLAN-Taste** antippen. Die Schalt-Taste blinkt blau (WLAN an) oder weiß (aus); während sie blinkt, die WLAN-Taste noch einmal antippen, um das WLAN ein- oder auszuschalten.
     *   **AP60 PRO / AP80 PRO / AP140 PRO:** Bei eingestecktem, ausgeschaltetem Luftreiniger die Taste **Quiet** gedrückt halten, bis die Luftqualitätsanzeige blinkt. Blinkt sie blau, ist das WLAN an, blinkt sie weiß, ist es aus.
-*   Die Schritte zum Zurücksetzen stammen aus den Anleitungen: AP30/AP40 PRO und AP80 PRO (vollständige Anleitungen), AP60 PRO und AP140 PRO (ManualsLib). Getestet ist das Zurücksetzen beim AP40 PRO.
+*   Die Schritte zum Zurücksetzen stammen aus den Anleitungen: AP30/AP40 PRO und AP80 PRO (vollständige Anleitungen), AP60 PRO und AP140 PRO (ManualsLib). Getestet ist das Zurücksetzen beim AP40 PRO; zuverlässig klappte es nur, wenn die Tasten gehalten wurden, bis das pinke Blinken aufhörte (das steht nicht in der Anleitung).
 *   Jeder im Netzwerk kann die WLAN-Einstellungen des Luftreinigers über das Protokoll oder die Weboberfläche (`admin`/`admin`) ändern. Ein eigenes Login für die Weboberfläche lässt sich dort unter **Account** setzen; das UDP-Protokoll hat gar kein Passwort.
 
 ## Verwendung

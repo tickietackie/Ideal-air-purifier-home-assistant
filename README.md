@@ -58,7 +58,7 @@ The purifier's Wi-Fi module is a Hi-Flying HF-LPT120 (module ID `IDEAL` after a 
 A reset purifier only listens on its own hotspot, so one step happens outside Home Assistant: something has to join the hotspot and send your Wi-Fi details. Home Assistant shows these steps under **Set up a new purifier**.
 
 1.  Reset the purifier's WLAN. The buttons depend on the model:
-    *   **AP30 PRO / AP40 PRO:** with the purifier switched on and WLAN enabled, hold the **switch button** and the **WLAN button** together until the switch button flashes **pink**.
+    *   **AP30 PRO / AP40 PRO:** with the purifier switched on and WLAN enabled, hold the **switch button** and the **WLAN button** together until the switch button flashes **pink**. Keep holding until the pink flashing stops, then let go.
     *   **AP60 PRO / AP80 PRO / AP140 PRO:** unplug the purifier, hold the **Quiet** button, plug it back in and keep holding until the air quality indicator flashes **pink**.
 2.  Join the open Wi-Fi network **`IDEAL`** with your phone or computer. The purifier is reachable there at `10.10.100.254`.
 3.  Send your Wi-Fi details, either way works:
@@ -79,7 +79,7 @@ Notes:
 *   If the `IDEAL` network does not show up after the reset, check that WLAN is enabled:
     *   **AP30 PRO / AP40 PRO:** with the purifier switched on, tap the **WLAN button**. The switch button flashes blue (WLAN on) or white (off); tap the WLAN button again while it flashes to switch WLAN on or off.
     *   **AP60 PRO / AP80 PRO / AP140 PRO:** with the purifier plugged in and switched off, hold the **Quiet** button until the air quality indicator flashes: blue means WLAN is on, white means it is off.
-*   The reset steps come from the manuals: AP30/AP40 PRO and AP80 PRO (full manuals), AP60 PRO and AP140 PRO (ManualsLib). The AP40 PRO reset was tested.
+*   The reset steps come from the manuals: AP30/AP40 PRO and AP80 PRO (full manuals), AP60 PRO and AP140 PRO (ManualsLib). The AP40 PRO reset was tested; it only worked reliably when the buttons were held until the pink flashing stopped (the manual does not say this).
 *   Anyone on your network can change the purifier's Wi-Fi settings through the protocol or the web interface (`admin`/`admin`). You can set your own web login under **Account** in the web interface; the UDP protocol has no password at all.
 
 ## Usage
