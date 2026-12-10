@@ -13,6 +13,7 @@ This repository contains a custom Home Assistant integration for Ideal Pro devic
     *   **State Recovery**: If the device is unplugged or loses power, Home Assistant will correctly mark it as `Unavailable` and recover connection automatically when it returns.
     *   **Verification**: Commands (like changing speed) are verified by checking the device's response, ensuring the action actually happened.
 *   **LED Control**: Turn the LED off/on and set its brightness, either as a light or as exact levels (`off`, `1`-`9`).
+*   **Auto Performance**: Set how fast the fan runs in auto mode (`0`-`9`), like "Auto Settings" in the IDEALAIRPRO app.
 *   **Air Quality**: PM2.5 sensor based on the purifier's built-in particle sensor (device field `D`, reported as µg/m³ with two decimals).
 *   **Easy Setup**: Configurable via Home Assistant's UI.
 
@@ -80,6 +81,7 @@ Notes:
     *   **AP30 PRO / AP40 PRO:** with the purifier switched on, tap the **WLAN button**. The switch button flashes blue (WLAN on) or white (off); tap the WLAN button again while it flashes to switch WLAN on or off.
     *   **AP60 PRO / AP80 PRO / AP140 PRO:** with the purifier plugged in and switched off, hold the **Quiet** button until the air quality indicator flashes: blue means WLAN is on, white means it is off.
 *   The reset steps come from the manuals: AP30/AP40 PRO and AP80 PRO (full manuals), AP60 PRO and AP140 PRO (ManualsLib). The AP40 PRO reset was tested; it only worked reliably when the buttons were held until the pink flashing stopped (the manual does not say this).
+*   The WLAN reset also resets settings on the purifier itself. On an AP40 PRO, **Auto Performance** went back to `5` and the LED to level 6. If auto mode feels weaker after a reset, set **Auto Performance** to the value you want.
 *   Anyone on your network can change the purifier's Wi-Fi settings through the protocol or the web interface (`admin`/`admin`). You can set your own web login under **Account** in the web interface; the UDP protocol has no password at all.
 
 ## Usage
@@ -102,6 +104,9 @@ Once configured, the following entities will appear in your Home Assistant insta
 *   **LED Level Select** (`select.ideal_pro_led_level`, in the device's Configuration section):
     *   Pick an exact LED level: `off` or `1`-`9`.
     *   HomeKit Bridge skips it by default, so it adds no extra switches there.
+*   **Auto Performance Select** (`select.ideal_pro_auto_performance`, in the device's Configuration section):
+    *   Same setting as **Auto Settings** (Quiet to Performance) in the IDEALAIRPRO app: `0` (quiet) to `9` (performance).
+    *   It sets how fast the fan runs in auto stages 2 (yellow) and 3 (red), not when those stages start. On an AP40 PRO, stage 3 ran at about 3,120 rpm with `9` (the same as Turbo) and about 2,040 rpm with `5`.
 *   **PM2.5 Sensor** (`sensor.ideal_pro_pm2_5`):
     *   Current PM2.5 concentration in µg/m³ from the purifier's particle sensor.
     *   Extra attributes: raw gas sensor value and full raw status.
@@ -169,7 +174,7 @@ The `test/` directory contains useful scripts for testing device connectivity an
 ### Rapid Commands
 
 Home Assistant can fire several service calls at once. The API keeps one
-pending target per control channel (power, fan speed, LED brightness) and
+pending target per control channel (power, fan speed, LED brightness, auto performance) and
 applies the surviving targets in the order they were requested. The device
 therefore receives the final state of a burst instead of every intermediate
 step, while a state read or coordinator poll can never interleave with a
@@ -229,6 +234,7 @@ All commands are sent as ASCII strings. A `GD` handshake is recommended before s
 | **Speed 3** | `S3` | Sets fan to Speed 3. |
 | **Turbo Mode** | `ST` | Sets fan to Turbo mode. |
 | **Set Brightness** | `D0` - `D9` | Sets LED brightness (0=Off, 9=Max). |
+| **Set Auto Performance** | `L0` - `L9` | Sets how fast auto stages 2 and 3 run (0=Quiet, 9=Performance). |
 
 ### Status Response Format
 
@@ -247,6 +253,10 @@ Example: `{A1,FO,C00000,S1,KI,L9,D1417,V0249,R0249,N00000,O00000,Y0674,Z01771,P0
 2.  **LED Brightness**:
     *   Look for a token starting with `HD` followed by a digit.
     *   Example: `HD0...` -> Brightness 0 (Off), `HD9...` -> Brightness 9 (Max).
+
+3.  **Auto Performance**:
+    *   `L0` - `L9`: the current auto performance setting.
+    *   `I` and `J` follow this setting (`L9`: `I0275`, `J0000`; `L5`: `I0465`, `J0335`); their exact meaning is unknown.
 
 ## License
 

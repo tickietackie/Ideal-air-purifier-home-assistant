@@ -190,6 +190,53 @@ def test_set_brightness_fails_when_device_never_changes():
     run(scenario())
 
 
+def test_set_auto_level_sends_l_command_and_keeps_mode():
+    async def scenario():
+        for level in (0, 5, 9):
+            dev = FakeDevice(power="on", fan_speed="speed_1", led_level=3, auto_level=4)
+            api = DeviceAPI.build(dev)
+            assert await api.async_set_auto_level_verified(level) is True
+            assert dev.commands == [f"L{level}"]
+            assert (dev.auto_level, dev.led_level, dev.fan_speed) == (level, 3, "speed_1")
+
+    run(scenario())
+
+
+def test_set_auto_level_already_at_target_sends_nothing():
+    async def scenario():
+        dev = FakeDevice(power="on", auto_level=9)
+        assert await DeviceAPI.build(dev).async_set_auto_level_verified(9) is True
+        assert dev.commands == []
+
+    run(scenario())
+
+
+def test_set_auto_level_retries_then_fails():
+    async def scenario():
+        dev = FakeDevice(power="on", auto_level=5)
+        dev.ignore_commands.add("L9")
+        assert await DeviceAPI.build(dev).async_set_auto_level_verified(9) is False
+        assert dev.commands == ["L9"] * 5
+
+    run(scenario())
+
+
+def test_set_auto_level_rejects_out_of_range():
+    async def scenario():
+        dev = FakeDevice(power="on")
+        api = DeviceAPI.build(dev)
+        for level in (-1, 10):
+            try:
+                await api.async_set_auto_level_verified(level)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"expected ValueError for {level}")
+        assert dev.commands == []
+
+    run(scenario())
+
+
 def test_all_modes_have_commands_and_roundtrip():
     async def scenario():
         api_mod = DeviceAPI.build(FakeDevice())

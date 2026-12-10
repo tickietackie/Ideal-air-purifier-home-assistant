@@ -14,6 +14,7 @@ KEY_LED = "led"
 KEY_PM25 = "pm25"
 KEY_FAN_MODE = "fan_mode"
 KEY_LED_LEVEL = "led_level"
+KEY_AUTO_LEVEL = "auto_level"
 
 _MAC_RE = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 

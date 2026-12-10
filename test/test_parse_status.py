@@ -105,6 +105,15 @@ def test_led_levels():
     assert API.parse_status(STATUS_OFF)["led_level"] == 0
 
 
+def test_auto_level():
+    assert API.parse_status(STATUS_OFF)["auto_level"] == 9
+    # Recorded right after a WLAN reset, which puts the setting back to 5.
+    reset = API.parse_status("{A1,FO,C00000,S1,KI,L5,D1422,HD6N1,I0465,J0335}")
+    assert reset["auto_level"] == 5
+    assert "auto_level" not in API.parse_status("{A1,FO,S1,Lx,HD6N1}")
+    assert "auto_level" not in API.parse_status("{A1,FO,S1,HD6N1}")
+
+
 def test_pm25():
     assert API.parse_status(STATUS_AUTO_2)["pm25"] == 14.24
     assert API.parse_status(STATUS_OFF)["pm25"] == 14.3

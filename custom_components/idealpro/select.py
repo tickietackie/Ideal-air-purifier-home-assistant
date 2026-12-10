@@ -1,6 +1,6 @@
-"""Ideal Pro select entities: fan mode and exact LED level.
+"""Ideal Pro select entities: fan mode, LED level and auto performance.
 
-Both live in the device's Configuration category: HomeKit Bridge skips
+All live in the device's Configuration category: HomeKit Bridge skips
 entities with an entity category by default, so they add no switch per
 option there. The fan entity keeps "auto" as its only preset for the same
 reason; the fan mode select offers every mode by name instead.
@@ -17,6 +17,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     DOMAIN,
+    KEY_AUTO_LEVEL,
     KEY_FAN_MODE,
     KEY_LED_LEVEL,
     build_device_info,
@@ -30,7 +31,9 @@ _LOGGER = logging.getLogger(__name__)
 # values for automations; their display labels come from the translations.
 LED_OFF = "off"
 LED_OPTIONS = {LED_OFF: 0, **{str(level): level for level in range(1, 10)}}
-LEVEL_TO_OPTION = {level: option for option, level in LED_OPTIONS.items()}
+
+# Auto performance, command L0 (quiet) .. L9 (performance).
+AUTO_LEVEL_OPTIONS = {str(level): level for level in range(10)}
 
 # Fan mode options: "off" powers the device down, every other option is a
 # device mode (auto, quiet, speed_1-3, turbo); setting a mode powers it on.
@@ -48,6 +51,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         [
             IdealProFanModeSelect(api, coordinator, device_info, entry.entry_id),
             IdealProLedSelect(api, coordinator, device_info, entry.entry_id),
+            IdealProAutoLevelSelect(api, coordinator, device_info, entry.entry_id),
         ],
         True,
     )
@@ -109,44 +113,75 @@ class IdealProFanModeSelect(CoordinatorEntity, SelectEntity):
         await self.coordinator.async_request_refresh()
 
 
-class IdealProLedSelect(CoordinatorEntity, SelectEntity):
+class IdealProLevelSelect(CoordinatorEntity, SelectEntity):
+    """Base class for a device level (0-9) picked as an option."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _data_key = ""
+    _levels: dict = {}
+
+    def __init__(self, api, coordinator, device_info, entry_id):
+        super().__init__(coordinator)
+        self._api = api
+        self._attr_unique_id = entity_unique_id(entry_id, self._data_key)
+        self._attr_device_info = device_info
+
+    async def _async_set_level(self, level: int) -> bool:
+        """Send the level to the device, True once confirmed."""
+        raise NotImplementedError
+
+    @property
+    def current_option(self):
+        """Return the current level as option key, None if unknown."""
+        level = (self.coordinator.data or {}).get(self._data_key)
+        return next((opt for opt, value in self._levels.items() if value == level), None)
+
+    async def async_select_option(self, option: str) -> None:
+        """Set the level chosen in the select."""
+        level = self._levels.get(option)
+        if level is None:
+            _LOGGER.error("Invalid %s option: %s", self._data_key, option)
+            return
+
+        _LOGGER.debug("Setting %s to %d via select", self._data_key, level)
+        if await self._async_set_level(level):
+            if self.coordinator.data is not None:
+                self.coordinator.data[self._data_key] = level
+            self.async_write_ha_state()
+        else:
+            _LOGGER.warning("Failed to set %s to %d after retries", self._data_key, level)
+
+        await asyncio.sleep(0.3)
+        await self.coordinator.async_request_refresh()
+
+
+class IdealProLedSelect(IdealProLevelSelect):
     """LED brightness as exact levels, complementing the LED light entity."""
 
     _attr_name = "Ideal Pro LED Level"
     _attr_icon = "mdi:brightness-6"
     _attr_translation_key = "led_level"
-    _attr_entity_category = EntityCategory.CONFIG
     _attr_options = list(LED_OPTIONS)
+    _data_key = KEY_LED_LEVEL
+    _levels = LED_OPTIONS
 
-    def __init__(self, api, coordinator, device_info, entry_id):
-        super().__init__(coordinator)
-        self._api = api
-        self._attr_unique_id = entity_unique_id(entry_id, KEY_LED_LEVEL)
-        self._attr_device_info = device_info
+    async def _async_set_level(self, level: int) -> bool:
+        return await self._api.async_set_brightness_verified(level)
 
-    @property
-    def current_option(self):
-        """Return the current LED level as option key, None if unknown."""
-        data = self.coordinator.data or {}
-        level = data.get("led_level")
-        return LEVEL_TO_OPTION.get(level) if isinstance(level, int) else None
 
-    async def async_select_option(self, option: str) -> None:
-        """Set the LED level chosen in the select."""
-        level = LED_OPTIONS.get(option)
-        if level is None:
-            _LOGGER.error("Invalid LED level option: %s", option)
-            return
+class IdealProAutoLevelSelect(IdealProLevelSelect):
+    """Auto mode performance ("Auto Settings" in the vendor app).
 
-        _LOGGER.debug("Setting LED level to %d via select", level)
-        success = await self._api.async_set_brightness_verified(level)
+    Sets how fast the fan runs in auto stages 2 and 3. A WLAN reset puts the
+    purifier back to 5.
+    """
 
-        if success:
-            if self.coordinator.data is not None:
-                self.coordinator.data["led_level"] = level
-            self.async_write_ha_state()
-        else:
-            _LOGGER.warning("Failed to set LED level to %d after retries", level)
+    _attr_name = "Ideal Pro Auto Performance"
+    _attr_icon = "mdi:fan-auto"
+    _attr_translation_key = "auto_level"
+    _attr_options = list(AUTO_LEVEL_OPTIONS)
+    _data_key = KEY_AUTO_LEVEL
+    _levels = AUTO_LEVEL_OPTIONS
 
-        await asyncio.sleep(0.3)
-        await self.coordinator.async_request_refresh()
+    async def _async_set_level(self, level: int) -> bool:
+        return await self._api.async_set_auto_level_verified(level)

@@ -13,6 +13,7 @@ Dieses Repository enthält eine Custom Integration für Home Assistant, mit der 
     *   **Wiederverbindung**: Wird das Gerät vom Strom getrennt, markiert Home Assistant es als `Nicht verfügbar` und verbindet sich automatisch neu, sobald es wieder erreichbar ist.
     *   **Bestätigung**: Befehle (z. B. Stufenwechsel) werden anhand der Geräteantwort geprüft, damit sicher ist, dass sie tatsächlich ausgeführt wurden.
 *   **LED-Steuerung**: LED ein-/ausschalten und dimmen, entweder als Licht oder über genaue Stufen (`Aus`, `1`-`9`).
+*   **Auto-Leistung**: Einstellen, wie schnell der Lüfter im Auto-Modus läuft (`0`-`9`), wie „Auto Settings“ in der App IDEALAIRPRO.
 *   **Luftqualität**: PM2.5-Sensor auf Basis des eingebauten Partikelsensors (Gerätefeld `D`, in µg/m³ mit zwei Nachkommastellen).
 *   **Einfache Einrichtung**: Über die Oberfläche von Home Assistant.
 
@@ -80,6 +81,7 @@ Hinweise:
     *   **AP30 PRO / AP40 PRO:** Bei eingeschaltetem Luftreiniger die **WLAN-Taste** antippen. Die Schalt-Taste blinkt blau (WLAN an) oder weiß (aus); während sie blinkt, die WLAN-Taste noch einmal antippen, um das WLAN ein- oder auszuschalten.
     *   **AP60 PRO / AP80 PRO / AP140 PRO:** Bei eingestecktem, ausgeschaltetem Luftreiniger die Taste **Quiet** gedrückt halten, bis die Luftqualitätsanzeige blinkt. Blinkt sie blau, ist das WLAN an, blinkt sie weiß, ist es aus.
 *   Die Schritte zum Zurücksetzen stammen aus den Anleitungen: AP30/AP40 PRO und AP80 PRO (vollständige Anleitungen), AP60 PRO und AP140 PRO (ManualsLib). Getestet ist das Zurücksetzen beim AP40 PRO; zuverlässig klappte es nur, wenn die Tasten gehalten wurden, bis das pinke Blinken aufhörte (das steht nicht in der Anleitung).
+*   Das Zurücksetzen des WLANs setzt auch Einstellungen am Luftreiniger selbst zurück. Bei einem AP40 PRO stand die **Auto-Leistung** danach auf `5` und die LED auf Stufe 6. Wirkt der Auto-Modus nach dem Zurücksetzen schwächer, die **Auto-Leistung** wieder auf den gewünschten Wert stellen.
 *   Jeder im Netzwerk kann die WLAN-Einstellungen des Luftreinigers über das Protokoll oder die Weboberfläche (`admin`/`admin`) ändern. Ein eigenes Login für die Weboberfläche lässt sich dort unter **Account** setzen; das UDP-Protokoll hat gar kein Passwort.
 
 ## Verwendung
@@ -102,6 +104,9 @@ Nach der Einrichtung stehen in Home Assistant folgende Entities zur Verfügung (
 *   **LED-Stufe** (`select.ideal_pro_led_level`, im Bereich „Konfiguration“ des Geräts):
     *   Genaue LED-Stufe wählen: `Aus` oder `1`-`9`. In Automationen lauten die Werte `off` bzw. `1`-`9`.
     *   HomeKit Bridge übernimmt diese Entity standardmäßig nicht, dort entstehen also keine zusätzlichen Schalter.
+*   **Auto-Leistung** (`select.ideal_pro_auto_performance`, im Bereich „Konfiguration“ des Geräts):
+    *   Dieselbe Einstellung wie **Auto Settings** (Quiet bis Performance) in der App IDEALAIRPRO: `0` (leise) bis `9` (volle Leistung).
+    *   Sie bestimmt, wie schnell der Lüfter in den Auto-Stufen 2 (gelb) und 3 (rot) läuft, nicht ab wann diese Stufen anspringen. Bei einem AP40 PRO lief Stufe 3 mit `9` bei etwa 3.120 U/min (wie Turbo) und mit `5` bei etwa 2.040 U/min.
 *   **PM2.5-Sensor** (`sensor.ideal_pro_pm2_5`):
     *   Aktuelle PM2.5-Konzentration in µg/m³ vom Partikelsensor des Luftreinigers.
     *   Zusätzliche Attribute: Rohwert des Gassensors und vollständiger Rohstatus.

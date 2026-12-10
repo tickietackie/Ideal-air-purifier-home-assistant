@@ -274,7 +274,8 @@ class FakeDevice:
     - ``ON`` toggles power; when switching off the current mode is
       remembered and restored on the next power-on,
     - ``S*`` mode commands are ignored while the device is off,
-    - ``D*`` LED commands always apply.
+    - ``D*`` LED and ``L*`` auto performance commands always apply (``L*``
+      was only confirmed on a running purifier).
     """
 
     COMMAND_TO_MODE = {
@@ -294,8 +295,10 @@ class FakeDevice:
         "turbo": "MT",
     }
 
-    def __init__(self, power="off", fan_speed=None, led_level=0, last_mode=None):
+    def __init__(self, power="off", fan_speed=None, led_level=0, last_mode=None,
+                 auto_level=9):
         self.power = power
+        self.auto_level = auto_level
         self.fan_speed = fan_speed or ("off" if power == "off" else "auto")
         self.led_level = led_level
         self.last_mode = last_mode or ("auto" if power == "off" else self.fan_speed)
@@ -318,8 +321,8 @@ class FakeDevice:
         else:
             first = self.MODE_TO_FIRST[self.fan_speed]
         return (
-            f"{{{first},FO,C00000,S1,KI,L9,D1424,V0283,R0281,N00000,O00000,"
-            f"Y0673,Z01770,P094,W01,HD{self.led_level}N1,I0275,J0000,U0540,"
+            f"{{{first},FO,C00000,S1,KI,L{self.auto_level},D1424,V0283,R0281,"
+            f"N00000,O00000,Y0673,Z01770,P094,W01,HD{self.led_level}N1,I0275,J0000,U0540,"
             f"T40,X006}}"
         )
 
@@ -344,6 +347,8 @@ class FakeDevice:
                 self.last_mode = self.fan_speed
         elif len(command) == 2 and command[0] == "D" and command[1].isdigit():
             self.led_level = int(command[1])
+        elif len(command) == 2 and command[0] == "L" and command[1].isdigit():
+            self.auto_level = int(command[1])
 
 
 class DeviceAPI:
@@ -415,6 +420,7 @@ class FakeAPI:
         self.turn_off_result = True
         self.set_speed_result = True
         self.set_brightness_result = True
+        self.set_auto_level_result = True
 
     async def async_turn_on(self):
         self.calls.append("turn_on")
@@ -431,3 +437,7 @@ class FakeAPI:
     async def async_set_brightness_verified(self, level):
         self.calls.append(("set_brightness", level))
         return self.set_brightness_result
+
+    async def async_set_auto_level_verified(self, level):
+        self.calls.append(("set_auto_level", level))
+        return self.set_auto_level_result

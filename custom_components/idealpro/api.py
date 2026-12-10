@@ -37,7 +37,7 @@ class IdealProAPI:
         # commands, verification reads and coordinator polls cannot interleave.
         self._lock = asyncio.Lock()
         # Pending level commands, one slot per control channel ("power",
-        # "speed", "brightness"). A newer command for the same channel
+        # "speed", "brightness", "auto_level"). A newer command for the same channel
         # replaces (and resolves) one that has not been applied yet, so a
         # burst from a slider drag collapses into its final target instead of
         # replaying every intermediate step on the device. Each entry keeps a
@@ -178,7 +178,7 @@ class IdealProAPI:
     # --- COMMAND SCHEDULER ---
     # -------------------------
     #
-    # Power, fan speed and brightness are level controls ("be in this state"),
+    # Power, fan speed, brightness and auto performance are level controls ("be in this state"),
     # so when several commands for the same channel arrive in a burst only the
     # last one needs to reach the device. Commands are queued per channel and
     # applied by a single worker that holds the device lock, which also
@@ -244,7 +244,9 @@ class IdealProAPI:
         if channel == "speed":
             return await self._set_fan_speed_verified(target, max_retries)
         if channel == "brightness":
-            return await self._set_brightness_verified(target, max_retries)
+            return await self._set_level_verified("led_level", "D", target, max_retries)
+        if channel == "auto_level":
+            return await self._set_level_verified("auto_level", "L", target, max_retries)
         raise ValueError(f"Unknown command channel: {channel}")
 
     async def _turn_on(self, max_retries: int = MAX_RETRIES) -> bool:
@@ -443,6 +445,7 @@ class IdealProAPI:
               "raw": "...",         # original text
               "power": "on"/"off"/"unknown",
               "led_level": int(0–9), # brightness parsed from HDx...
+              "auto_level": int(0–9), # auto mode performance parsed from Lx
               "fan_speed": "quiet"/"auto"/"speed_1"/"speed_2"/"speed_3"/"turbo"/"unknown",
               "speed_level": 0–5 or None, # actual speed; auto uses its live A1/A2/A3 stage
               "body": "...",         # most recent {...} block
@@ -535,6 +538,11 @@ class IdealProAPI:
                 out["led_level"] = int(m.group(1))
                 _LOGGER.debug("Detected LED level: %s", out["led_level"])
 
+        # Auto mode performance ("Auto Settings" in the vendor app): how fast
+        # the fan runs in auto stages 2 and 3, 0 = quiet, 9 = performance.
+        if re.fullmatch(r"[0-9]", out.get("L", "")):
+            out["auto_level"] = int(out["L"])
+
         # PM2.5 is reported in D as µg/m³ x 100 (e.g. D1420 -> 14.20)
         try:
             out["pm25"] = int(out["D"]) / 100
@@ -556,19 +564,15 @@ class IdealProAPI:
         async with self._lock:
             await self._execute(f"D{level}".encode())
 
-    async def _get_led_level(self) -> Optional[int]:
-        """
-        Query current LED brightness level.
-        Returns: 0-9, or None if unable to determine.
-        """
+    async def _get_level(self, key: str) -> Optional[int]:
+        """Query a parsed 0-9 level ("led_level", "auto_level"), None if unknown."""
         try:
             raw = await self._handshake_and_read()
             if raw:
-                status = self.parse_status(raw)
-                level = status.get("led_level")
+                level = self.parse_status(raw).get(key)
                 return level if isinstance(level, int) else None
         except Exception as err:
-            _LOGGER.debug("Error getting LED level: %s", err)
+            _LOGGER.debug("Error getting %s: %s", key, err)
         return None
 
     async def async_get_led_level(self) -> Optional[int]:
@@ -577,52 +581,49 @@ class IdealProAPI:
         Returns: 0-9, or None if unable to determine.
         """
         async with self._lock:
-            return await self._get_led_level()
+            return await self._get_level("led_level")
 
-    async def _set_brightness_verified(self, target_level: int, max_retries: int = MAX_RETRIES) -> bool:
-        """Set LED brightness with state verification (lock must be held)."""
-        if not 0 <= target_level <= 9:
-            raise ValueError(f"Brightness level must be 0–9, got {target_level}")
+    async def _set_level_verified(
+        self, key: str, prefix: str, target_level: int, max_retries: int = MAX_RETRIES
+    ) -> bool:
+        """Set a 0-9 level with state verification (lock must be held).
 
+        key is the parse_status() field to verify, prefix the command letter.
+        """
         for attempt in range(max_retries):
-            _LOGGER.debug("async_set_brightness_verified attempt %d/%d, target=%d", 
-                         attempt + 1, max_retries, target_level)
-            
-            # Check current level
-            current_level = await self._get_led_level()
-            _LOGGER.debug("Current LED level: %s", current_level)
-            
+            current_level = await self._get_level(key)
+            _LOGGER.debug(
+                "Setting %s to %d, attempt %d/%d, current: %s",
+                key, target_level, attempt + 1, max_retries, current_level,
+            )
             if current_level == target_level:
-                _LOGGER.debug("LED already at target level %d, no action needed", target_level)
                 return True
-            
-            # Level is different, send brightness command
-            _LOGGER.debug("Sending brightness command for level %d", target_level)
+
             try:
-                await self._execute(f"D{target_level}".encode())
+                await self._execute(f"{prefix}{target_level}".encode())
             except Exception as err:
-                _LOGGER.warning("Brightness command failed: %s", err)
+                _LOGGER.warning("Command for %s failed: %s", key, err)
                 if attempt < max_retries - 1:
                     await asyncio.sleep(RETRY_DELAY)
                 continue
-            
-            # Wait for device to process
+
+            # Wait for device to process, then verify
             await asyncio.sleep(POST_TOGGLE_DELAY)
-            
-            # Verify level changed
-            new_level = await self._get_led_level()
-            _LOGGER.debug("LED level after command: %s", new_level)
-            
+            new_level = await self._get_level(key)
             if new_level == target_level:
-                _LOGGER.debug("Successfully set LED to level %d", target_level)
+                _LOGGER.debug("Successfully set %s to %d", key, target_level)
                 return True
-            
-            # Level didn't change as expected, retry
-            _LOGGER.warning("LED verification failed, expected %d but got %s", target_level, new_level)
+
+            _LOGGER.warning(
+                "Verification of %s failed, expected %d but got %s",
+                key, target_level, new_level,
+            )
             if attempt < max_retries - 1:
                 await asyncio.sleep(RETRY_DELAY)
-        
-        _LOGGER.error("Failed to set LED level to %d after %d attempts", target_level, max_retries)
+
+        _LOGGER.error(
+            "Failed to set %s to %d after %d attempts", key, target_level, max_retries
+        )
         return False
 
     async def async_set_brightness_verified(self, target_level: int, max_retries: int = MAX_RETRIES) -> bool:
@@ -647,6 +648,22 @@ class IdealProAPI:
         if not 0 <= target_level <= 9:
             raise ValueError(f"Brightness level must be 0–9, got {target_level}")
         return await self._enqueue_command("brightness", target_level, max_retries)
+
+    async def async_set_auto_level_verified(self, target_level: int, max_retries: int = MAX_RETRIES) -> bool:
+        """
+        Set the auto mode performance (0 = quiet ... 9 = performance).
+
+        Same setting as "Auto Settings" in the vendor app, sent as 'L0'...'L9'.
+        It changes how fast the fan runs in auto stages 2 and 3, not the air
+        quality at which those stages start. Verified, retried and coalesced
+        like the LED brightness.
+
+        Returns: True if the level is confirmed (or superseded by a newer
+        command), False otherwise
+        """
+        if not 0 <= target_level <= 9:
+            raise ValueError(f"Auto level must be 0–9, got {target_level}")
+        return await self._enqueue_command("auto_level", target_level, max_retries)
 
     # Fan speed mode mapping: internal name -> command bytes
     FAN_SPEED_COMMANDS = {

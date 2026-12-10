@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ha_test_utils import FakeAPI, FakeCoordinator, load_component, run
+from ha_test_utils import COMPONENT_DIR, FakeAPI, FakeCoordinator, load_component, run
 
 switch_mod = load_component("switch")
 fan_mod = load_component("fan")
@@ -464,6 +464,49 @@ def test_led_select_failure_does_not_update_state():
         assert coord.refreshes == 1
 
     run(scenario())
+
+
+def test_auto_level_select_options_and_state():
+    cls = select_mod.IdealProAutoLevelSelect
+    select = make(cls)
+    assert select._attr_options == [str(level) for level in range(10)]
+    assert select._attr_entity_category == "config"
+    assert select._attr_translation_key == "auto_level"
+    assert select._attr_unique_id == "entry_auto_level"
+    assert make(select_mod.IdealProLedSelect)._attr_unique_id == "entry_led_level"
+    for level in range(10):
+        assert make(cls, data={"auto_level": level}).current_option == str(level)
+    assert make(cls, data={}).current_option is None
+
+
+def test_auto_level_select_sets_level():
+    async def scenario():
+        api = FakeAPI()
+        coord = FakeCoordinator({"auto_level": 5})
+        select = select_mod.IdealProAutoLevelSelect(api, coord, {}, "entry")
+        await select.async_select_option("9")
+        assert api.calls == [("set_auto_level", 9)]
+        assert coord.data["auto_level"] == 9
+        assert (select.state_writes, coord.refreshes) == (1, 1)
+        await select.async_select_option("10")  # invalid: ignored
+        assert api.calls == [("set_auto_level", 9)]
+
+        api.set_auto_level_result = False
+        await select.async_select_option("0")
+        assert coord.data["auto_level"] == 9
+        assert select.state_writes == 1
+
+    run(scenario())
+
+
+def test_level_options_are_translated():
+    import json
+
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        with open(os.path.join(COMPONENT_DIR, name), encoding="utf-8") as file:
+            states = json.load(file)["entity"]["select"]
+        for cls in (select_mod.IdealProLedSelect, select_mod.IdealProAutoLevelSelect):
+            assert list(states[cls._attr_translation_key]["state"]) == cls._attr_options
 
 
 # --- sensors ---------------------------------------------------------------
