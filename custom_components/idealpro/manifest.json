@@ -1,6 +1,9 @@
 {
   "domain": "idealpro",
   "name": "Ideal Pro",
+  "categories": [
+    "climate.air_purifiers_humidifiers"
+  ],
   "codeowners": [
     "@tickietackie"
   ],
@@ -18,5 +21,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/tickietackie/Ideal-air-purifier-home-assistant/issues",
   "requirements": [],
-  "version": "1.4.0"
+  "version": "1.4.1"
 }
