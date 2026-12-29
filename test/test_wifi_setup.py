@@ -61,6 +61,8 @@ class FakeModule(threading.Thread):
         self.state = {"WSSSID": "IDEAL", "WSKEY": "OPEN,NONE", "WMODE": "AP"}
         self.command_mode = False
         self.rebooted = False
+        self.module_id = "IDEAL_NET"
+        self.reject_once = None  # a "NAME=value" write answered with +ERR once
         self.running = True
 
     def run(self):
@@ -81,7 +83,7 @@ class FakeModule(threading.Thread):
             if self.drop_first_hello:
                 self.drop_first_hello = False
                 return None
-            return "10.10.100.254,289C6E6D0499,IDEAL_NET"
+            return f"10.10.100.254,289C6E6D0499,{self.module_id}"
         if msg == "+ok":
             self.command_mode = True
             return None
@@ -104,6 +106,9 @@ class FakeModule(threading.Thread):
             return SCAN_REPLY[half:]
         if cmd == "AT+VER":
             return "+ok=2.0.10,8 (2018-04-27 1442)\r\n\r\n"
+        if cmd[3:] == self.reject_once:
+            self.reject_once = None
+            return "+ERR=-4\r\n\r\n"
         name, _, value = cmd[3:].partition("=")
         if name not in self.state and name not in ("WSLK", "WAP", "NETP"):
             return "+ERR=-2\r\n\r\n"
@@ -147,7 +152,7 @@ def test_setup_writes_credentials_and_reboots():
         assert fake.rebooted
         # Credentials are written before the mode switch, reboot comes last.
         cmds = [m for m in fake.received if m.startswith("AT+")]
-        assert cmds[:3] == [
+        assert [c for c in cmds if "=" in c] == [
             "AT+WSSSID=Home Net\r",
             "AT+WSKEY=WPA2PSK,AES,s3cret-pass\r",
             "AT+WMODE=STA\r",
@@ -178,6 +183,59 @@ def test_handshake_is_retried():
     finally:
         module.close()
         fake.stop()
+
+
+def _change(fake, **kw):
+    return ws.change_network("127.0.0.1", "Home Net", "s3cret-pass", timeout=0.3,
+                             port=fake.port, **kw)
+
+
+def test_change_network_refuses_another_device():
+    for module_id, mac in (("HF-LPT120", None), ("IDEAL", "28:9c:6e:00:00:01")):
+        fake = FakeModule()
+        fake.module_id = module_id
+        fake.start()
+        try:
+            _change(fake, mac=mac)
+        except ws.ModuleError as err:
+            assert "not this purifier" in str(err)
+        else:
+            raise AssertionError("expected ModuleError")
+        finally:
+            fake.stop()
+        # Neither command mode nor any setting was touched.
+        assert set(fake.received) == {"HF-A11ASSISTHREAD"}
+
+
+def test_change_network_accepts_the_right_purifier():
+    fake = FakeModule()
+    fake.start()
+    try:
+        stored = _change(fake, mac="28:9c:6e:6d:04:99")
+        time.sleep(0.2)
+    finally:
+        fake.stop()
+    assert stored["ssid"] == "Home Net" and fake.rebooted
+
+
+def test_failed_change_restores_old_settings():
+    old = {"WSSSID": "Old Net", "WSKEY": "WPA2PSK,AES,old-password", "WMODE": "STA"}
+    for failing in ("WSKEY=WPA2PSK,AES,s3cret-pass", "WMODE=STA"):
+        fake = FakeModule()
+        fake.state = dict(old)
+        fake.reject_once = failing
+        fake.start()
+        try:
+            _change(fake)
+        except ws.ModuleError as err:
+            assert "s3cret" not in str(err) and "old-password" not in str(err)
+        else:
+            raise AssertionError("expected ModuleError")
+        finally:
+            time.sleep(0.2)
+            fake.stop()
+        assert fake.state == old, fake.state
+        assert not fake.rebooted and not fake.command_mode
 
 
 def test_error_reply_raises():

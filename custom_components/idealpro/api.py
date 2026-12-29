@@ -97,7 +97,7 @@ class IdealProAPI:
         except (asyncio.TimeoutError, OSError):
             return
 
-    async def _execute(self, command: bytes) -> None:
+    async def _execute(self, command: bytes, only_if_power: Optional[str] = None) -> bool:
         """
         Send a command the way the vendor app does.
 
@@ -109,6 +109,12 @@ class IdealProAPI:
            the device up (~250 ms, sometimes over a second),
         3. send the command on the same, now fully awake connection,
         4. keep the socket open briefly and drain late data before closing.
+
+        With only_if_power the command is sent only if that status answer
+        shows exactly this power state. The power toggle needs it: someone may
+        have used the buttons or the remote since the last read.
+
+        Returns False if the command was withheld, True once it was sent.
         """
         _LOGGER.debug("Sending command: %s", command)
         reader, writer = await self._connect()
@@ -116,12 +122,21 @@ class IdealProAPI:
             writer.write(b"GD")
             await writer.drain()
             status = await self._read_status(reader, HANDSHAKE_TIMEOUT)
-            if not status:
+            if only_if_power is not None:
+                power = self.parse_status(status)["power"]
+                if power != only_if_power:
+                    _LOGGER.debug(
+                        "Not sending %s: power is %s, expected %s",
+                        command, power, only_if_power,
+                    )
+                    return False
+            elif not status:
                 _LOGGER.debug("No answer to GD wake-up, sending command anyway")
             writer.write(command)
             await writer.drain()
             await asyncio.sleep(COMMAND_POST_DELAY)
             await self._drain(reader)
+            return True
         finally:
             await self._close(writer)
 
@@ -168,11 +183,6 @@ class IdealProAPI:
         """
         async with self._lock:
             return await self._get_power_state()
-
-    async def async_toggle(self):
-        """Send the toggle command (device uses 'ON' as toggle)."""
-        async with self._lock:
-            await self._execute(b"ON")
 
     # -------------------------
     # --- COMMAND SCHEDULER ---
@@ -238,9 +248,7 @@ class IdealProAPI:
     async def _apply_command(self, channel: str, target: Any, max_retries: int) -> bool:
         """Run one queued command (called with the lock held)."""
         if channel == "power":
-            if target:
-                return await self._turn_on(max_retries)
-            return await self._turn_off(max_retries)
+            return await self._set_power("on" if target else "off", max_retries)
         if channel == "speed":
             return await self._set_fan_speed_verified(target, max_retries)
         if channel == "brightness":
@@ -249,80 +257,58 @@ class IdealProAPI:
             return await self._set_level_verified("auto_level", "L", target, max_retries)
         raise ValueError(f"Unknown command channel: {channel}")
 
-    async def _turn_on(self, max_retries: int = MAX_RETRIES) -> bool:
-        """Turn the device ON with state verification (lock must be held)."""
+    async def _set_power(self, target: str, max_retries: int = MAX_RETRIES) -> bool:
+        """Switch the device "on" or "off" (lock must be held).
+
+        The device only has a toggle, so it is sent solely after a read that
+        confirmed the opposite state. An unreadable state is retried without
+        writing anything: toggling blindly could do the reverse of what was
+        asked. Returns True only if a read confirmed the target state.
+        """
         toggles_sent = 0
-        for attempt in range(max_retries):
-            _LOGGER.debug("async_turn_on attempt %d/%d", attempt + 1, max_retries)
-
-            # Check current state
-            current_state = await self._get_power_state()
-            _LOGGER.debug("Current power state: %s", current_state)
-
-            if current_state == "on":
-                _LOGGER.debug("Device already ON, no action needed")
+        failed_reads = 0
+        while failed_reads < max_retries:
+            state = await self._get_power_state()
+            if state == target:
                 return True
 
-            if current_state == "off":
-                _LOGGER.debug("Sending toggle command to turn ON")
-                try:
-                    await self._execute(b"ON")
-                    toggles_sent += 1
-                except Exception as err:
-                    _LOGGER.warning("Toggle command failed: %s", err)
-                    if attempt < max_retries - 1:
-                        await asyncio.sleep(RETRY_DELAY)
-                    continue
+            if state is None:
+                failed_reads += 1
+                await asyncio.sleep(RETRY_DELAY)
+                continue
 
-                # Wait for device to process, then verify
-                await asyncio.sleep(POST_TOGGLE_DELAY)
-                new_state = await self._get_power_state()
-                _LOGGER.debug("State after toggle: %s", new_state)
+            if toggles_sent >= max_retries:
+                _LOGGER.error(
+                    "Failed to turn %s: device still %s after %d toggles",
+                    target, state, toggles_sent,
+                )
+                return False
 
-                if new_state == "on":
-                    _LOGGER.debug("Successfully turned ON")
-                    return True
+            _LOGGER.debug("Device is %s, sending toggle to turn it %s", state, target)
+            try:
+                sent = await self._execute(b"ON", only_if_power=state)
+            except Exception as err:
+                # It may still have reached the device; the next read tells.
+                _LOGGER.warning("Toggle command failed: %s", err)
+                sent = True
+            if not sent:
+                failed_reads += 1
+                await asyncio.sleep(RETRY_DELAY)
+                continue
+            toggles_sent += 1
 
-                # Verify read failed (None) - do NOT blind-toggle again on the
-                # same connection cycle: a second toggle would flip the device
-                # back OFF. Re-check once on the next attempt instead.
-                if new_state is None:
-                    _LOGGER.warning("State read inconclusive after toggle; re-checking")
-                    await asyncio.sleep(RETRY_DELAY)
-                    new_state = await self._get_power_state()
-                    if new_state == "on":
-                        _LOGGER.debug("Successfully turned ON (re-check)")
-                        return True
-                    if new_state == "off" and toggles_sent:
-                        # Device genuinely did not change; try one more toggle
-                        _LOGGER.warning("Device did not turn ON, will retry")
-                        continue
-                    if new_state is None:
-                        _LOGGER.warning("Power state unreadable after ON toggle, assuming success")
-                        return True
-                else:
-                    _LOGGER.warning("State verification failed, expected ON but got %s", new_state)
-                    if attempt < max_retries - 1:
-                        await asyncio.sleep(RETRY_DELAY)
-            else:
-                # State cannot be read; toggle exactly once and trust the command
-                # instead of flip-flopping the device with repeated toggles.
-                _LOGGER.warning("Power state unknown (%s), sending single toggle to turn ON", current_state)
-                try:
-                    await self._execute(b"ON")
-                    toggles_sent += 1
-                except Exception as err:
-                    _LOGGER.warning("Toggle command failed: %s", err)
-                    if attempt < max_retries - 1:
-                        await asyncio.sleep(RETRY_DELAY)
-                    continue
-                await asyncio.sleep(POST_TOGGLE_DELAY)
-                # Never send a second toggle when state was unreadable:
-                # ON is an in-place toggle and would just turn the device off again.
-                _LOGGER.warning("Power state unreadable, trusting single ON toggle")
+            # Wait for the device to process, then verify. On a mismatch the
+            # loop reads once more before toggling again, so a status that
+            # lags behind does not undo a toggle that worked.
+            await asyncio.sleep(POST_TOGGLE_DELAY)
+            if await self._get_power_state() == target:
                 return True
+            await asyncio.sleep(RETRY_DELAY)
 
-        _LOGGER.error("Failed to turn ON after %d attempts (toggles sent: %d)", max_retries, toggles_sent)
+        _LOGGER.error(
+            "Giving up turning %s: power state unreadable (toggles sent: %d)",
+            target, toggles_sent,
+        )
         return False
 
     async def async_turn_on(self, max_retries: int = MAX_RETRIES) -> bool:
@@ -331,7 +317,7 @@ class IdealProAPI:
 
         This method:
         1. Checks current state first
-        2. Only sends toggle if device is currently OFF
+        2. Only sends toggle after a read confirmed the device is OFF
         3. Verifies the state changed to ON
         4. Retries if necessary
 
@@ -342,89 +328,13 @@ class IdealProAPI:
         """
         return await self._enqueue_command("power", True, max_retries)
 
-    async def _turn_off(self, max_retries: int = MAX_RETRIES) -> bool:
-        """Turn the device OFF with state verification (lock must be held)."""
-        toggles_sent = 0
-        for attempt in range(max_retries):
-            _LOGGER.debug("async_turn_off attempt %d/%d", attempt + 1, max_retries)
-
-            # Check current state
-            current_state = await self._get_power_state()
-            _LOGGER.debug("Current power state: %s", current_state)
-
-            if current_state == "off":
-                _LOGGER.debug("Device already OFF, no action needed")
-                return True
-
-            if current_state == "on":
-                _LOGGER.debug("Sending toggle command to turn OFF")
-                try:
-                    await self._execute(b"ON")
-                    toggles_sent += 1
-                except Exception as err:
-                    _LOGGER.warning("Toggle command failed: %s", err)
-                    if attempt < max_retries - 1:
-                        await asyncio.sleep(RETRY_DELAY)
-                    continue
-
-                # Wait for device to process, then verify
-                await asyncio.sleep(POST_TOGGLE_DELAY)
-                new_state = await self._get_power_state()
-                _LOGGER.debug("State after toggle: %s", new_state)
-
-                if new_state == "off":
-                    _LOGGER.debug("Successfully turned OFF")
-                    return True
-
-                # Verify read failed (None) - do NOT blind-toggle again on the
-                # same connection cycle: a second toggle would flip the device
-                # back ON. Re-check once on the next attempt instead.
-                if new_state is None:
-                    _LOGGER.warning("State read inconclusive after toggle; re-checking")
-                    await asyncio.sleep(RETRY_DELAY)
-                    new_state = await self._get_power_state()
-                    if new_state == "off":
-                        _LOGGER.debug("Successfully turned OFF (re-check)")
-                        return True
-                    if new_state == "on" and toggles_sent:
-                        # Device genuinely did not change; try one more toggle
-                        _LOGGER.warning("Device did not turn OFF, will retry")
-                        continue
-                    if new_state is None:
-                        _LOGGER.warning("Power state unreadable after OFF toggle, assuming success")
-                        return True
-                else:
-                    _LOGGER.warning("State verification failed, expected OFF but got %s", new_state)
-                    if attempt < max_retries - 1:
-                        await asyncio.sleep(RETRY_DELAY)
-            else:
-                # State cannot be read; toggle exactly once and trust the command
-                # instead of flip-flopping the device with repeated toggles.
-                _LOGGER.warning("Power state unknown (%s), sending single toggle to turn OFF", current_state)
-                try:
-                    await self._execute(b"ON")
-                    toggles_sent += 1
-                except Exception as err:
-                    _LOGGER.warning("Toggle command failed: %s", err)
-                    if attempt < max_retries - 1:
-                        await asyncio.sleep(RETRY_DELAY)
-                    continue
-                await asyncio.sleep(POST_TOGGLE_DELAY)
-                # Never send a second toggle when state was unreadable:
-                # ON is an in-place toggle and would just turn the device back on.
-                _LOGGER.warning("Power state unreadable, trusting single OFF toggle")
-                return True
-
-        _LOGGER.error("Failed to turn OFF after %d attempts (toggles sent: %d)", max_retries, toggles_sent)
-        return False
-
     async def async_turn_off(self, max_retries: int = MAX_RETRIES) -> bool:
         """
         Turn the device OFF with state verification.
 
         This method:
         1. Checks current state first
-        2. Only sends toggle if device is currently ON
+        2. Only sends toggle after a read confirmed the device is ON
         3. Verifies the state changed to OFF
         4. Retries if necessary
 
@@ -462,7 +372,7 @@ class IdealProAPI:
         }
 
         if not raw:
-            _LOGGER.error("Raw input missing, cannot parse status.")
+            _LOGGER.debug("Raw input missing, cannot parse status.")
             return out
 
         # Prefer last { ... } block if multiple responses arrived at once
@@ -516,7 +426,7 @@ class IdealProAPI:
         else:
             out["power"] = "unknown"
             out["fan_speed"] = "unknown"
-            _LOGGER.warning("Unknown first token in status: %s", first)
+            _LOGGER.debug("Unknown first token in status: %s", first)
         
         _LOGGER.debug("Parsed power=%s, fan_speed=%s from first token=%s", 
                      out["power"], out["fan_speed"], first)
@@ -714,8 +624,6 @@ class IdealProAPI:
     # All modes are now verifiable from status response:
     # MQ=quiet, M1/M2/M3=speed_1/2/3 (MANUAL), A1/A2/A3=auto (AUTO), MT=turbo
     VERIFIABLE_MODES = {"quiet", "speed_1", "speed_2", "speed_3", "auto", "turbo"}
-    # No unverifiable modes anymore!
-    UNVERIFIABLE_MODES = set()
 
     async def _set_fan_speed_verified(self, target_mode: str, max_retries: int = MAX_RETRIES) -> bool:
         """Set fan speed with state verification (lock must be held)."""
@@ -725,32 +633,11 @@ class IdealProAPI:
         # The device ignores fan mode commands while it is powered off, so
         # power it on first (this restores the last mode, which we override).
         # Without this, picking a mode on a switch-like HomeKit accessory
-        # appears to do nothing.
-        current_power = await self._get_power_state()
-        if current_power == "off":
-            _LOGGER.debug("Device is off, powering on before setting fan mode %s", target_mode)
-            if not await self._turn_on():
-                _LOGGER.warning("Failed to power on device for fan mode %s", target_mode)
-                return False
-
-        # For unverifiable modes (auto, turbo), just send command and assume success
-        if target_mode in self.UNVERIFIABLE_MODES:
-            _LOGGER.debug("Mode %s is unverifiable, sending command without verification", target_mode)
-            for attempt in range(max_retries):
-                try:
-                    await self._execute(self.FAN_SPEED_COMMANDS[target_mode])
-                    await asyncio.sleep(POST_TOGGLE_DELAY)
-                    _LOGGER.debug("Successfully sent %s command (unverified)", target_mode)
-                    return True
-                except Exception as err:
-                    _LOGGER.warning("Fan speed command failed (attempt %d/%d): %s", 
-                                   attempt + 1, max_retries, err)
-                    if attempt < max_retries - 1:
-                        await asyncio.sleep(RETRY_DELAY)
-            _LOGGER.error("Failed to send %s command after %d attempts", target_mode, max_retries)
+        # appears to do nothing. Sends nothing if the device is already on.
+        if not await self._set_power("on"):
+            _LOGGER.warning("Device not confirmed on, not setting fan mode %s", target_mode)
             return False
 
-        # For verifiable modes (quiet, speed_1, speed_2, speed_3)
         for attempt in range(max_retries):
             _LOGGER.debug("async_set_fan_speed_verified attempt %d/%d, target=%s", 
                          attempt + 1, max_retries, target_mode)

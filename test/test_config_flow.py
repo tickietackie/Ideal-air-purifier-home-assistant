@@ -203,10 +203,10 @@ class Network:
         def current_network(host, *a, **kw):
             return self.current
 
-        def change_network(host, ssid, password, auth, encryption, *a, **kw):
+        def change_network(host, ssid, password, auth, encryption, mac=None):
             if self.change_error:
                 raise self.change_error
-            self.changed.append((host, ssid, password, auth, encryption))
+            self.changed.append((host, ssid, password, auth, encryption, mac))
 
         async def validate(host):
             return {} if host in self.tcp else {"base": "cannot_connect"}
@@ -418,7 +418,7 @@ def test_wifi_change_uses_scanned_security():
         result = await step(flow.async_step_wifi({"ssid": "Home Net", "password": "s3cret-pass"}))
         assert result["reason"] == "wifi_changed"
         assert result["placeholders"] == {"ssid": "Home Net"}
-        assert net.changed == [("10.0.0.5", "Home Net", "s3cret-pass", "WPA2PSK", "AES")]
+        assert net.changed == [("10.0.0.5", "Home Net", "s3cret-pass", "WPA2PSK", "AES", MAC_A)]
     run(scenario())
 
 
@@ -448,8 +448,8 @@ def test_wifi_hidden_network_and_open_network():
         await step(flow.async_step_wifi({"ssid": "Hidden", "password": "s3cret-pass"}))
         await step(flow.async_step_wifi({"ssid": "Guest"}))
         assert net.changed == [
-            ("10.0.0.5", "Hidden", "s3cret-pass", "WPA2PSK", "AES"),
-            ("10.0.0.5", "Guest", "", "OPEN", "NONE"),
+            ("10.0.0.5", "Hidden", "s3cret-pass", "WPA2PSK", "AES", MAC_A),
+            ("10.0.0.5", "Guest", "", "OPEN", "NONE", MAC_A),
         ]
     run(scenario())
 

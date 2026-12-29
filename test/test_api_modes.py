@@ -85,6 +85,37 @@ def test_set_speed_unknown_power_does_not_blind_toggle():
     run(scenario())
 
 
+def test_set_speed_unreadable_power_sends_nothing():
+    async def scenario():
+        for power in ("on", "off"):
+            dev = FakeDevice(power=power)
+            dev.respond = False
+            api = DeviceAPI.build(dev)
+            assert await api.async_set_fan_speed_verified("quiet") is False
+            assert dev.commands == []
+            assert dev.power == power
+
+    run(scenario())
+
+
+def test_set_speed_when_off_survives_failed_first_read():
+    async def scenario():
+        dev = FakeDevice(power="off", last_mode="auto")
+        reads = {"n": 0}
+        original = dev.status
+
+        def status():
+            reads["n"] += 1
+            return "" if reads["n"] == 1 else original()
+
+        dev.status = status
+        api = DeviceAPI.build(dev)
+        assert await api.async_set_fan_speed_verified("quiet") is True
+        assert dev.commands == ["ON", "SQ"]
+
+    run(scenario())
+
+
 def test_set_speed_retries_lost_command():
     async def scenario():
         dev = FakeDevice(power="on", fan_speed="auto")

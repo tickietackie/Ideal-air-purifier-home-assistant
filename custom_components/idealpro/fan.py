@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from homeassistant.components.fan import FanEntity, FanEntityFeature
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util.percentage import (
     ordered_list_item_to_percentage,
@@ -128,6 +129,8 @@ class IdealProFan(CoordinatorEntity, FanEntity):
 
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError("Ideal Pro did not confirm turning on")
 
     async def async_set_percentage(self, percentage: int):
         """Select a fixed speed from the five-step percentage scale."""
@@ -153,6 +156,8 @@ class IdealProFan(CoordinatorEntity, FanEntity):
 
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError("Ideal Pro did not confirm turning off")
 
     async def async_set_preset_mode(self, preset_mode: str):
         """Set the fan preset mode."""
@@ -183,3 +188,5 @@ class IdealProFan(CoordinatorEntity, FanEntity):
 
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError(f"Ideal Pro did not confirm fan mode {mode}")

@@ -12,7 +12,6 @@ Usage:
     python test_power.py status       # Get current status
     python test_power.py on           # Turn on (with verification)
     python test_power.py off          # Turn off (with verification)
-    python test_power.py toggle       # Toggle (legacy, no verification)
 """
 
 import asyncio
@@ -85,25 +84,6 @@ async def test_turn_off(api: IdealProAPI):
     return success
 
 
-async def test_toggle_legacy(api: IdealProAPI):
-    """Test legacy toggle (no state verification)."""
-    print(f"\n🔄 Sending legacy toggle to {DEVICE_IP}...")
-    print("   ⚠️  This does NOT verify state change!")
-    
-    try:
-        await api.async_toggle()
-        print("→ Toggle command sent")
-        
-        # Check state after toggle
-        await asyncio.sleep(0.5)
-        raw = await api.async_handshake_and_read()
-        if raw:
-            status = api.parse_status(raw)
-            print(f"   New state: {status.get('power', 'unknown').upper()}")
-    except Exception as e:
-        print(f"❌ Error: {e}")
-
-
 async def test_reliability(api: IdealProAPI, cycles: int = 5):
     """Test ON/OFF reliability over multiple cycles."""
     print(f"\n🧪 Running reliability test: {cycles} ON/OFF cycles...")
@@ -146,12 +126,11 @@ async def interactive_menu(api: IdealProAPI):
         print("1. Get current status")
         print("2. Turn ON (with verification)")
         print("3. Turn OFF (with verification)")
-        print("4. Toggle (legacy, no verification)")
-        print("5. Reliability test (5 cycles)")
-        print("6. Exit")
+        print("4. Reliability test (5 cycles)")
+        print("5. Exit")
         print("-"*50)
         
-        choice = input("Select option (1-6): ").strip()
+        choice = input("Select option (1-5): ").strip()
         
         if choice == "1":
             await test_get_status(api)
@@ -160,10 +139,8 @@ async def interactive_menu(api: IdealProAPI):
         elif choice == "3":
             await test_turn_off(api)
         elif choice == "4":
-            await test_toggle_legacy(api)
-        elif choice == "5":
             await test_reliability(api)
-        elif choice == "6":
+        elif choice == "5":
             print("\nGoodbye! 👋")
             break
         else:
@@ -182,14 +159,12 @@ async def main():
             await test_turn_on(api)
         elif cmd == "off":
             await test_turn_off(api)
-        elif cmd == "toggle":
-            await test_toggle_legacy(api)
         elif cmd == "test":
             cycles = int(sys.argv[2]) if len(sys.argv) > 2 else 5
             await test_reliability(api, cycles)
         else:
             print(f"Unknown command: {cmd}")
-            print("Usage: python test_power.py [status|on|off|toggle|test]")
+            print("Usage: python test_power.py [status|on|off|test]")
     else:
         # Interactive mode
         await interactive_menu(api)

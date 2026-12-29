@@ -13,6 +13,7 @@ import logging
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
@@ -111,6 +112,8 @@ class IdealProFanModeSelect(CoordinatorEntity, SelectEntity):
 
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError(f"Ideal Pro did not confirm fan mode {option}")
 
 
 class IdealProLevelSelect(CoordinatorEntity, SelectEntity):
@@ -144,7 +147,8 @@ class IdealProLevelSelect(CoordinatorEntity, SelectEntity):
             return
 
         _LOGGER.debug("Setting %s to %d via select", self._data_key, level)
-        if await self._async_set_level(level):
+        success = await self._async_set_level(level)
+        if success:
             if self.coordinator.data is not None:
                 self.coordinator.data[self._data_key] = level
             self.async_write_ha_state()
@@ -153,6 +157,8 @@ class IdealProLevelSelect(CoordinatorEntity, SelectEntity):
 
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError(f"Ideal Pro did not confirm {self._data_key} {level}")
 
 
 class IdealProLedSelect(IdealProLevelSelect):

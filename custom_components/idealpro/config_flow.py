@@ -43,18 +43,17 @@ CONF_SSID = "ssid"
 CONF_PASSWORD = "password"
 MANUAL = "manual"
 
-DEFAULT_HOST = "192.168.178.112"
 DISCOVERY_TIMEOUT = 2.0
 
 
 async def _async_validate_host(host: str) -> dict:
-    """Return form errors, empty if the device answers on this host."""
+    """Return form errors, empty if a purifier answers on this host."""
     api = IdealProAPI(host)
     try:
         raw = await api.async_handshake_and_read(timeout=2.0)
     except Exception:
         return {"base": "cannot_connect"}
-    if not raw:
+    if api.parse_status(raw)["power"] == "unknown":
         return {"base": "no_response"}
     return {}
 
@@ -150,7 +149,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if not errors:
                 return await self._async_create(host, await self._async_mac_of(host))
 
-        data_schema = vol.Schema({vol.Required(CONF_HOST, default=DEFAULT_HOST): str})
+        data_schema = vol.Schema({vol.Required(CONF_HOST): str})
         return self.async_show_form(
             step_id="manual", data_schema=data_schema, errors=errors
         )
@@ -278,6 +277,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         password,
                         security[0],
                         security[1],
+                        entry.unique_id if is_mac(entry.unique_id) else None,
                     )
                 except (hf_module.ModuleError, OSError) as err:
                     _LOGGER.warning("Changing the Wi-Fi network failed: %s", err)

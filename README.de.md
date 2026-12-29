@@ -99,6 +99,7 @@ Nach der Einrichtung stehen in Home Assistant folgende Entities zur Verfügung (
     *   HomeKit Bridge übernimmt diese Entity standardmäßig nicht; in HomeKit bleiben Auto/Manuell-Schalter und Geschwindigkeitsregler.
 *   **Schalter** (`switch.ideal_pro`):
     *   Hauptschalter: an bei jedem laufenden Modus (auch Auto), aus wenn der Luftreiniger aus ist.
+    *   Der Luftreiniger kennt nur einen Umschaltbefehl. Er wird erst gesendet, wenn der aktuelle Zustand gelesen wurde. Bleibt der Zustand unlesbar, wird nichts gesendet.
 *   **LED-Licht** (`light.ideal_pro_led`):
     *   LED ein-/ausschalten und dimmen; die Helligkeit in Home Assistant wird auf die Gerätestufen 1-9 umgerechnet.
 *   **LED-Stufe** (`select.ideal_pro_led_level`, im Bereich „Konfiguration“ des Geräts):
@@ -117,6 +118,8 @@ Nach der Einrichtung stehen in Home Assistant folgende Entities zur Verfügung (
     *   `sensor.ideal_pro_operating_hours`: Betriebsstunden insgesamt (nützlich für den Filterwechsel).
 
 **Hinweis:** Werden Einstellungen am Gerät selbst geändert (z. B. per Fernbedienung oder über eine andere App), übernimmt Home Assistant den neuen Zustand innerhalb von 30 Sekunden.
+
+**Fehlgeschlagene Befehle:** Bestätigt der Luftreiniger einen Befehl nicht, schlägt die Aktion mit einer Fehlermeldung fehl. Eine Automation bricht dort ab, außer der Schritt hat `continue_on_error: true`.
 
 ## Für Entwickler
 

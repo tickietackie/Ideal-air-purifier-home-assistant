@@ -4,6 +4,7 @@ from homeassistant.components.light import (
     LightEntity,
     ColorMode,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN, KEY_LED, build_device_info, entity_unique_id
 
@@ -89,6 +90,8 @@ class IdealProLight(CoordinatorEntity, LightEntity):
 
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError(f"Ideal Pro did not confirm LED level {level}")
 
     async def async_turn_off(self, **kwargs):
         """Turn the LED light off (set brightness to 0)."""
@@ -107,3 +110,5 @@ class IdealProLight(CoordinatorEntity, LightEntity):
 
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError("Ideal Pro did not confirm turning the LED off")

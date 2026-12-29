@@ -21,5 +21,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/tickietackie/Ideal-air-purifier-home-assistant/issues",
   "requirements": [],
-  "version": "1.4.1"
+  "version": "1.4.2"
 }

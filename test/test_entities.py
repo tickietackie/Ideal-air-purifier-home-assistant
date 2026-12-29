@@ -18,9 +18,20 @@ light_mod = load_component("light")
 sensor_mod = load_component("sensor")
 select_mod = load_component("select")
 
+from homeassistant.exceptions import HomeAssistantError  # noqa: E402 (stubbed above)
+
 
 def make(factory, api=None, data=None):
     return factory(api or FakeAPI(), FakeCoordinator(data), {}, "entry")
+
+
+async def expect_error(coro):
+    """The command must fail visibly, so automations notice it."""
+    try:
+        await coro
+    except HomeAssistantError:
+        return
+    raise AssertionError("expected HomeAssistantError")
 
 
 # --- switch ---------------------------------------------------------------
@@ -53,7 +64,7 @@ def test_switch_turn_on_failure_keeps_state():
         api.turn_on_result = False
         coord = FakeCoordinator({"power": "off"})
         entity = switch_mod.IdealProSwitch(api, coord, {}, "entry")
-        await entity.async_turn_on()
+        await expect_error(entity.async_turn_on())
         assert coord.data["power"] == "off"
         assert entity.state_writes == 0
         assert coord.refreshes == 1
@@ -223,7 +234,7 @@ def test_fan_preset_mode_failure_does_not_update_state():
         api.set_speed_result = False
         coord = FakeCoordinator({"power": "off", "fan_speed": "off"})
         fan = fan_mod.IdealProFan(api, coord, {}, "entry")
-        await fan.async_set_preset_mode("auto")
+        await expect_error(fan.async_set_preset_mode("auto"))
         assert coord.data["power"] == "off"
         assert coord.data["fan_speed"] == "off"
         assert fan.state_writes == 0
@@ -323,7 +334,8 @@ def test_light_failure_does_not_update_state():
         api.set_brightness_result = False
         coord = FakeCoordinator({"led_level": 5})
         light = light_mod.IdealProLight(api, coord, {}, "entry")
-        await light.async_turn_on(brightness=255)
+        await expect_error(light.async_turn_on(brightness=255))
+        await expect_error(light.async_turn_off())
         assert coord.data["led_level"] == 5
         assert light.state_writes == 0
 
@@ -399,10 +411,38 @@ def test_fan_mode_select_failure_does_not_update_state():
         api.set_speed_result = False
         coord = FakeCoordinator({"power": "on", "fan_speed": "auto", "speed_level": 2})
         select = select_mod.IdealProFanModeSelect(api, coord, {}, "entry")
-        await select.async_select_option("turbo")
+        await expect_error(select.async_select_option("turbo"))
         assert coord.data["fan_speed"] == "auto"
         assert select.state_writes == 0
         assert coord.refreshes == 1
+
+    run(scenario())
+
+
+def test_unconfirmed_power_commands_raise_and_keep_state():
+    def commands(entity_cls):
+        if entity_cls is select_mod.IdealProFanModeSelect:
+            return [("on", lambda e: e.async_select_option("off"))]
+        return [
+            ("off", lambda e: e.async_turn_on()),
+            ("on", lambda e: e.async_turn_off()),
+        ]
+
+    async def scenario():
+        for entity_cls in (
+            switch_mod.IdealProSwitch,
+            fan_mod.IdealProFan,
+            select_mod.IdealProFanModeSelect,
+        ):
+            for power, command in commands(entity_cls):
+                api = FakeAPI()
+                api.turn_on_result = api.turn_off_result = False
+                coord = FakeCoordinator({"power": power})
+                entity = entity_cls(api, coord, {}, "entry")
+                await expect_error(command(entity))
+                assert coord.data == {"power": power}
+                assert entity.state_writes == 0
+                assert coord.refreshes == 1
 
     run(scenario())
 
@@ -458,7 +498,7 @@ def test_led_select_failure_does_not_update_state():
         api.set_brightness_result = False
         coord = FakeCoordinator({"led_level": 3})
         select = select_mod.IdealProLedSelect(api, coord, {}, "entry")
-        await select.async_select_option("8")
+        await expect_error(select.async_select_option("8"))
         assert coord.data["led_level"] == 3
         assert select.state_writes == 0
         assert coord.refreshes == 1
@@ -492,7 +532,7 @@ def test_auto_level_select_sets_level():
         assert api.calls == [("set_auto_level", 9)]
 
         api.set_auto_level_result = False
-        await select.async_select_option("0")
+        await expect_error(select.async_select_option("0"))
         assert coord.data["auto_level"] == 9
         assert select.state_writes == 1
 

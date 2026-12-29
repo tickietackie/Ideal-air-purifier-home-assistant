@@ -209,6 +209,8 @@ def _install_ha_stubs():
     _stub_module("homeassistant")
     const = _stub_module("homeassistant.const")
     core = _stub_module("homeassistant.core")
+    exceptions = _stub_module("homeassistant.exceptions")
+    exceptions.HomeAssistantError = type("HomeAssistantError", (Exception,), {})
     _stub_module("homeassistant.helpers")
     _stub_module("homeassistant.util")
     _stub_module("homeassistant.components")
@@ -387,11 +389,14 @@ class DeviceAPI:
                 finally:
                     self.active_calls -= 1
 
-            async def _execute(self, command):
+            async def _execute(self, command, only_if_power=None):
                 self._enter()
                 try:
                     await self._pause()
+                    if only_if_power not in (None, self.device.power):
+                        return False
                     self.device.execute(command.decode())
+                    return True
                 finally:
                     self.active_calls -= 1
 

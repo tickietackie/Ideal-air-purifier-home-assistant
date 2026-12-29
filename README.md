@@ -99,6 +99,7 @@ Once configured, the following entities will appear in your Home Assistant insta
     *   HomeKit Bridge skips it by default, so HomeKit keeps the Auto/Manual control and the speed slider.
 *   **Switch Entity** (`switch.ideal_pro`):
     *   Main power toggle: on for any running mode (including Auto), off when the purifier is off.
+    *   The purifier only knows a power toggle, so it is sent only after its current state was read. If the state stays unreadable, nothing is sent.
 *   **LED Light** (`light.ideal_pro_led`):
     *   Turn the LED on/off and dim it; HA brightness is mapped onto the device's levels 1-9.
 *   **LED Level Select** (`select.ideal_pro_led_level`, in the device's Configuration section):
@@ -117,6 +118,8 @@ Once configured, the following entities will appear in your Home Assistant insta
     *   `sensor.ideal_pro_operating_hours`: total operating hours (useful for filter maintenance).
 
 **Note:** If you change the device settings externally (e.g., via the physical remote or another app), Home Assistant will update its state within 30 seconds.
+
+**Failed commands:** If the purifier does not confirm a command, the action fails with an error. An automation stops there unless that step has `continue_on_error: true`.
 
 ## For Developers / Standalone Usage
 
@@ -143,7 +146,10 @@ The `test/` directory contains useful scripts for testing device connectivity an
 
 5.  **Power State Machine Tests** (`test/test_api_power.py`):
     *   Offline tests of on/off toggling against a simulated device: single-toggle
-      guarantee, unreadable-state handling and last-mode restore.
+      guarantee, no write while the state is unreadable and last-mode restore.
+
+    *   `test/test_wire.py` runs the real TCP code against a local server and
+      checks that the toggle is withheld whenever the state is not certain.
 
 6.  **Mode & Brightness Tests** (`test/test_api_modes.py`):
     *   Offline tests that mode commands power the device on first, plus

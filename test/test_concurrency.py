@@ -171,7 +171,7 @@ def test_rapid_power_burst_from_off_ends_on_with_single_toggle():
     run(scenario())
 
 
-def test_rapid_power_burst_while_unreadable_toggles_once():
+def test_rapid_power_burst_while_unreadable_sends_nothing():
     async def scenario():
         dev = FakeDevice(power="on", fan_speed="auto")
         dev.respond = False
@@ -188,9 +188,9 @@ def test_rapid_power_burst_while_unreadable_toggles_once():
             timeout=_burst_timeout(),
         )
 
-        # State is unreadable: each queued command would toggle blindly if it
-        # ran, flipping the device back and forth. Only the last one may run.
-        assert dev.commands == ["ON"], dev.commands
+        # State is unreadable: a toggle could do the opposite of what was asked.
+        assert dev.commands == [], dev.commands
+        assert dev.power == "on"
 
     run(scenario())
 

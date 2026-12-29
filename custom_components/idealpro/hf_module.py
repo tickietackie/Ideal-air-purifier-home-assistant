@@ -277,19 +277,31 @@ def configure_station(module, ssid, password, auth="WPA2PSK", encryption="AES",
                       reboot=True):
     """Store the Wi-Fi credentials, switch to station mode and reboot.
 
+    If a step fails, the previous settings are written back.
     Returns the settings read back from the module before the reboot.
     """
     key = "OPEN,NONE" if auth == "OPEN" else f"{auth},{encryption},{password}"
-    module.at(f"AT+WSSSID={ssid}")
-    module.at(f"AT+WSKEY={key}")
-    module.at("AT+WMODE=STA")
-    stored = {
-        "ssid": module.at("AT+WSSSID"),
-        "auth": module.at("AT+WSKEY").split(",")[0],
-        "mode": module.at("AT+WMODE"),
-    }
-    if stored["ssid"] != ssid or stored["mode"] != "STA":
-        raise ModuleError(f"settings did not stick: {stored}")
+    # Read first: nothing is written unless the old settings can be restored.
+    previous = [(name, module.at(f"AT+{name}")) for name in ("WSSSID", "WSKEY", "WMODE")]
+    try:
+        module.at(f"AT+WSSSID={ssid}")
+        module.at(f"AT+WSKEY={key}")
+        module.at("AT+WMODE=STA")
+        stored = {
+            "ssid": module.at("AT+WSSSID"),
+            "auth": module.at("AT+WSKEY").split(",")[0],
+            "mode": module.at("AT+WMODE"),
+        }
+        if stored["ssid"] != ssid or stored["mode"] != "STA":
+            raise ModuleError(f"settings did not stick: {stored}")
+    except (ModuleError, OSError):
+        # Half-written settings would cut the purifier off at its next restart.
+        for name, value in previous:
+            try:
+                module.at(f"AT+{name}={value}")
+            except (ModuleError, OSError):
+                pass
+        raise
     if reboot:
         module.send_only("AT+Z")
     return stored
@@ -342,11 +354,26 @@ def current_network(host, timeout=2.0):
 
 
 def change_network(host, ssid, password, auth="WPA2PSK", encryption="AES",
-                   timeout=2.0):
-    """Point the purifier at another network and reboot it."""
+                   mac=None, timeout=2.0, port=CONFIG_PORT):
+    """Point the purifier at another network and reboot it.
+
+    Refuses if the device at host is no Ideal purifier or not the one with the
+    given MAC: after an IP change the credentials would go to another device.
+    """
     problems = validate_credentials(ssid, password, auth)
     if problems:
         raise ModuleError("; ".join(problems))
-    with WifiModule(host, timeout=timeout) as module:
+    with WifiModule(host, port=port, timeout=timeout) as module:
+        info = _parse_hello(module._request(HELLO))
+        if (
+            info is None
+            or not is_ideal_module(info["module_id"])
+            or (mac and info["mac"] != mac)
+        ):
+            raise ModuleError(f"the device at {host} is not this purifier")
         module.enter_command_mode()
-        return configure_station(module, ssid, password, auth, encryption)
+        try:
+            return configure_station(module, ssid, password, auth, encryption)
+        except (ModuleError, OSError):
+            module.send_only("AT+Q")
+            raise

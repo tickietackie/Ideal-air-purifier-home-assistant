@@ -1,6 +1,7 @@
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 import asyncio
 import logging
 from .const import DOMAIN, KEY_SWITCH, build_device_info, entity_unique_id
@@ -51,6 +52,8 @@ class IdealProSwitch(CoordinatorEntity, SwitchEntity):
         # Request a coordinator refresh to sync state
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError("Ideal Pro did not confirm turning on")
 
     async def async_turn_off(self, **kwargs):
         _LOGGER.debug("Starting turning off device...")
@@ -69,3 +72,5 @@ class IdealProSwitch(CoordinatorEntity, SwitchEntity):
         # Request a coordinator refresh to sync state
         await asyncio.sleep(0.3)
         await self.coordinator.async_request_refresh()
+        if not success:
+            raise HomeAssistantError("Ideal Pro did not confirm turning off")

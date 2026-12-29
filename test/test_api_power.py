@@ -6,7 +6,7 @@ network access. They focus on the behaviours that made the HomeKit switch
 misbehave:
 
 - never report success from a stale/unreadable state,
-- never send two blind toggles in a row (each ON command toggles power),
+- never send the toggle (ON flips power) unless a read confirmed the state,
 - restore the last mode after power cycling.
 """
 
@@ -87,72 +87,115 @@ def test_turn_on_restores_auto_mode():
     run(scenario())
 
 
-def test_turn_on_unknown_state_sends_single_toggle():
+def _fail_reads(dev, failing):
+    """Make the status reads whose 1-based number satisfies failing() unreadable."""
+    reads = {"n": 0}
+    original = dev.status
+
+    def status():
+        reads["n"] += 1
+        return "" if failing(reads["n"]) else original()
+
+    dev.status = status
+    return reads
+
+
+def test_unreadable_state_never_writes_and_fails():
+    """Without a successful read nothing is sent, whatever the real state is."""
+    async def scenario():
+        for power in ("on", "off"):
+            for turn_on in (True, False):
+                dev = FakeDevice(power=power)
+                reads = _fail_reads(dev, lambda n: True)
+                api = DeviceAPI.build(dev)
+                result = await (api.async_turn_on() if turn_on else api.async_turn_off())
+                assert result is False
+                assert dev.commands == []
+                assert dev.power == power
+                assert reads["n"] == 5
+
+    run(scenario())
+
+
+def test_failed_first_read_does_not_flip_device():
+    """The state is already right, but the first read fails: send nothing."""
     async def scenario():
         dev = FakeDevice(power="off")
-        dev.respond = False
-        api = DeviceAPI.build(dev)
-        assert await api.async_turn_on() is True
-        assert dev.commands == ["ON"]
+        _fail_reads(dev, lambda n: n == 1)
+        assert await DeviceAPI.build(dev).async_turn_off() is True
+        assert dev.commands == []
+        assert dev.power == "off"
+
+        dev = FakeDevice(power="on")
+        _fail_reads(dev, lambda n: n == 1)
+        assert await DeviceAPI.build(dev).async_turn_on() is True
+        assert dev.commands == []
         assert dev.power == "on"
 
     run(scenario())
 
 
-def test_turn_on_unreadable_verify_trusts_single_toggle():
-    """A flaky verify read must not cause a second toggle (which would power off)."""
+def test_toggle_is_sent_once_state_becomes_readable():
     async def scenario():
         dev = FakeDevice(power="off")
-        api = DeviceAPI.build(dev)
-        reads = {"n": 0}
-        original = dev.status
-
-        def status():
-            reads["n"] += 1
-            # First read is the pre-check; everything after is unreadable.
-            return original() if reads["n"] == 1 else ""
-
-        dev.status = status
-        assert await api.async_turn_on() is True
+        _fail_reads(dev, lambda n: n <= 4)
+        assert await DeviceAPI.build(dev).async_turn_on() is True
         assert dev.commands == ["ON"]
         assert dev.power == "on"
 
-    run(scenario())
-
-
-def test_turn_off_unreadable_verify_trusts_single_toggle():
-    async def scenario():
-        dev = FakeDevice(power="on", fan_speed="auto")
-        api = DeviceAPI.build(dev)
-        reads = {"n": 0}
-        original = dev.status
-
-        def status():
-            reads["n"] += 1
-            return original() if reads["n"] == 1 else ""
-
-        dev.status = status
-        assert await api.async_turn_off() is True
+        dev = FakeDevice(power="on")
+        _fail_reads(dev, lambda n: n <= 4)
+        assert await DeviceAPI.build(dev).async_turn_off() is True
         assert dev.commands == ["ON"]
         assert dev.power == "off"
 
     run(scenario())
 
 
-def test_turn_on_never_sends_two_blind_toggles():
-    """While the state is unreadable the API must toggle at most once."""
+def test_unreadable_verify_never_toggles_twice():
+    """Reads fail after the toggle: no second toggle, and no false success."""
     async def scenario():
         dev = FakeDevice(power="off")
-        dev.respond = False
-        api = DeviceAPI.build(dev)
-        await api.async_turn_on()
+        _fail_reads(dev, lambda n: n > 1)
+        assert await DeviceAPI.build(dev).async_turn_on() is False
         assert dev.commands == ["ON"]
+        assert dev.power == "on"
 
-        dev2 = FakeDevice(power="on")
-        dev2.respond = False
-        api2 = DeviceAPI.build(dev2)
-        await api2.async_turn_off()
-        assert dev2.commands == ["ON"]
+        dev = FakeDevice(power="on")
+        _fail_reads(dev, lambda n: n > 1)
+        assert await DeviceAPI.build(dev).async_turn_off() is False
+        assert dev.commands == ["ON"]
+        assert dev.power == "off"
+
+    run(scenario())
+
+
+def test_flaky_verify_is_reread_and_confirmed():
+    async def scenario():
+        dev = FakeDevice(power="on")
+        _fail_reads(dev, lambda n: n in (2, 3))
+        assert await DeviceAPI.build(dev).async_turn_off() is True
+        assert dev.commands == ["ON"]
+        assert dev.power == "off"
+
+    run(scenario())
+
+
+def test_send_error_after_delivery_does_not_toggle_again():
+    """The connection breaks after the toggle arrived: re-read, don't resend."""
+    async def scenario():
+        dev = FakeDevice(power="on")
+        api = DeviceAPI.build(dev)
+        original = api._execute
+
+        async def broken_execute(command, only_if_power=None):
+            await original(command, only_if_power)
+            raise ConnectionResetError
+
+        api._execute = broken_execute
+        assert await api.async_turn_off() is True
+        assert dev.commands == ["ON"]
+        assert dev.power == "off"
 
     run(scenario())
 
